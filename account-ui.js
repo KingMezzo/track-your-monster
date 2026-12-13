@@ -5,11 +5,15 @@
     const $ = id => document.getElementById(id);
     let mode = "login";
     let action = 0;
+    let suppressError = false;
     function switchMode(next, focus = true) {
       mode=next;
+      suppressError=true;
       $("account-login").classList.toggle("hidden",next!=="login");
       $("account-register").classList.toggle("hidden",next!=="register");
+      $("registration-success").classList.add("hidden");
       $("account-result").textContent="";
+      $("account-result").classList.remove("is-error");
       $("login-password").value="";
       $("register-password").value="";$("register-confirm").value="";$("register-code").value="";
       render();
@@ -24,7 +28,7 @@
       $("account-loading").classList.toggle("hidden",!waiting);
       $("account-forms").classList.toggle("hidden",waiting);
       $("account-error").textContent=s.error;
-      $("account-error").classList.toggle("hidden",!s.error || (!signed && mode==="register"));
+      $("account-error").classList.toggle("hidden",suppressError || !s.error || (!signed && mode==="register"));
       $("account-reconnect").classList.toggle("hidden",s.phase!=="offline");
       $("account-identity").textContent=s.member?.username || "";
       $("account-display-name").textContent=s.profile?.displayName || s.member?.username || "";
@@ -43,9 +47,11 @@
     }
     $("account-show-register").addEventListener("click",()=>switchMode("register"));
     $("account-show-login").addEventListener("click",()=>switchMode("login"));
+    $("registration-continue").addEventListener("click",()=>{switchMode("login",false);$("login-password").focus();});
     $("account-login").addEventListener("submit",async e=>{
       e.preventDefault();
       const ticket=++action;
+      suppressError=false;
       $("account-result").textContent="";
       const username=$("login-username").value,password=$("login-password").value;
       $("login-password").value="";
@@ -57,6 +63,7 @@
     $("account-register").addEventListener("submit",async e=>{
       e.preventDefault();
       if($("register-password").value!==$("register-confirm").value) {
+        $("account-result").classList.add("is-error");
         $("account-result").textContent="Die Passwörter stimmen nicht überein.";$("register-confirm").focus();return;
       }
       const ticket=++action;
@@ -64,15 +71,17 @@
       $("register-password").value="";$("register-confirm").value="";
       $("register-submit").disabled=true;$("account-show-login").disabled=true;
       $("account-result").textContent="Konto wird erstellt …";
+      $("account-result").classList.remove("is-error");
       try {
         await account.register(data);
         if(ticket!==action)return;
         switchMode("login");
         $("login-username").value=data.username.trim().toLowerCase();
-        $("account-result").textContent="Konto erstellt. Du kannst dich jetzt anmelden.";
-        $("login-password").focus();
+        $("account-login").classList.add("hidden");
+        $("registration-success").classList.remove("hidden");
+        $("registration-success-title").focus();
       } catch(failure) {
-        if(ticket===action)$("account-result").textContent=failure.message;
+        if(ticket===action){$("account-result").textContent=failure.message;$("account-result").classList.add("is-error");}
       } finally { $("register-submit").disabled=false;$("account-show-login").disabled=false; }
     });
     $("account-logout").addEventListener("click",()=>{

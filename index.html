@@ -121,6 +121,12 @@
         <div class="panel account-panel">
           <p id="account-loading" class="hint hidden" role="status">Anmeldung wird geprüft …</p>
           <div id="account-forms">
+            <div id="registration-success" class="registration-success hidden" role="status" aria-live="polite">
+              <span class="success-mark" aria-hidden="true">✓</span>
+              <h2 id="registration-success-title" tabindex="-1">Dein Konto wurde erstellt.</h2>
+              <p>Die Registrierung war erfolgreich. Melde dich jetzt mit deinem Benutzernamen und Passwort an.</p>
+              <button id="registration-continue" class="btn btn-neon w-full" type="button">Weiter zur Anmeldung</button>
+            </div>
             <form id="account-login">
               <h2>Anmelden.</h2>
               <label class="label" for="login-username">Benutzername</label>
@@ -150,7 +156,8 @@
         </div>
         <aside class="panel account-aside"><p class="eyebrow">DEINE SAMMLUNG BLEIBT DEINE</p><h2>Du entscheidest, was du teilst.</h2><p class="hint">Ein Konto veröffentlicht noch keine Sammlung. Notizen und dein persönlicher Verlauf bleiben auf deinem Gerät.</p></aside>
       </div>
-      <div id="account-member" class="account-layout hidden" aria-busy="false">
+      <div id="friends-root" class="hidden"></div>
+      <details id="account-member" class="hidden" aria-busy="false"><summary>Konto und Anmeldung</summary><div class="account-layout">
         <div class="panel account-panel">
           <p class="eyebrow">DEIN KONTO</p><h2 id="account-display-name" tabindex="-1"></h2><p class="hint">Angemeldet als <span id="account-identity"></span></p>
           <p id="account-profile-status" class="hint" role="status"></p>
@@ -158,8 +165,8 @@
           <button id="account-refresh" class="btn btn-neon w-full" type="button">Kontodaten aktualisieren</button>
           <button id="account-logout" class="account-text-button" type="button">Abmelden</button>
         </div>
-        <div class="panel account-aside"><p class="eyebrow">DEINE FREIGABEN</p><h2>Dein aktueller Stand.</h2><p id="account-preferences-status" class="hint" role="status"></p><dl class="account-details"><div><dt>Sortenliste teilen</dt><dd id="account-share-collection"></dd></div><div><dt>Bewertungen und Tags teilen</dt><dd id="account-share-reviews"></dd></div></dl><p class="hint">Für alle bestätigten Freunde gleich. Die Freundesfunktionen ergänzen wir im nächsten Schritt.</p></div>
-      </div>
+        <div class="panel account-aside"><p class="eyebrow">DEINE FREIGABEN</p><h2>Dein aktueller Stand.</h2><p id="account-preferences-status" class="hint" role="status"></p><dl class="account-details"><div><dt>Sortenliste teilen</dt><dd id="account-share-collection"></dd></div><div><dt>Bewertungen und Tags teilen</dt><dd id="account-share-reviews"></dd></div></dl><p class="hint">Für alle bestätigten Freunde gleich. Du verwaltest sie unter „Mein Profil &amp; Freigaben“.</p></div>
+      </div></details>
     </section>
 
     <section id="view-settings" class="view hidden" aria-labelledby="settings-title">
@@ -181,7 +188,9 @@
   <script src="database.js"></script>
   <script src="account.js"></script>
   <script src="app.js"></script>
+  <script src="friends.js"></script>
   <script src="account-ui.js"></script>
+  <script src="friends-ui.js"></script>
   <script src="pwa.js"></script>
 </body>
 </html>

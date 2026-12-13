@@ -30,7 +30,14 @@
         const failure = error(response.status === 401 || response.status === 403 ? "auth" : "server", "Anfrage fehlgeschlagen.");
         failure.status = response.status;
         // Only a small allowlist of public validation messages may reach the UI.
-        const allowed = ["Einladung nicht verfügbar.", "Benutzername bereits vergeben."];
+        const allowed = ["Einladung nicht verfügbar.", "Benutzername bereits vergeben.",
+          "Dieser Code ist nicht verfügbar.", "Das ist dein eigener Code.",
+          "Dieses Profil ist nicht mehr verfügbar.", "Dieser Kontakt ist nicht verfügbar.",
+          "Diese Anfrage ist nicht mehr verfügbar.", "Diese Freundschaft ist nicht mehr verfügbar.",
+          "Der Freigabestand hat sich geändert. Bitte prüfe die Vorschau erneut.",
+          "Ein anderes Gerät veröffentlicht. Bitte bestätige den Gerätewechsel.",
+          "Zu viele Kontakte oder offene Anfragen.", "Höchstens 300 Sorten freigeben.",
+          "Bitte prüfe dein Profil.", "Sorte nicht im Katalog."];
         failure.publicMessage = allowed.includes(data.message) ? data.message : "";
         throw failure;
       }
@@ -134,6 +141,19 @@
     get state() { return state; },
     start() { return pending || (pending = restore()); },
     signIn, register,
+    // Keep the bearer token inside this module; social calls never expose it to UI code.
+    async social(body) {
+      const current=auth, ticket=epoch;
+      if(!current || state.phase!=="ready")throw error("auth","Bitte melde dich erneut an.");
+      try {
+        const result=await request("/api/tym/friends",{token:current.token,...(body===undefined?{}:{body})});
+        if(ticket!==epoch)throw error("auth","Die Anmeldung hat sich geändert.");
+        return result;
+      } catch(failure) {
+        if(ticket===epoch && failure.status===401)expire();
+        throw failure;
+      }
+    },
     async refresh() {
       if (!auth) { pending = restore(); return pending; }
       const ticket = ++epoch;
