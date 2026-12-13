@@ -8,6 +8,8 @@
     "database.js",
     "account.js",
     "account-ui.js",
+    "friends.js",
+    "friends-ui.js",
     "app.js",
     "pwa.js",
     "manifest.webmanifest",

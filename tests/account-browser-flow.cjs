@@ -3,6 +3,11 @@ module.exports = async function installAccountFlow({socket,cdp,evaluate,until,cl
   const calls=[];
   let id='aaaaaaaaaaaaaaa', username='testuser', profileName='Alex', expired=false;
   const password='Testing-password-2026';
+  const other={id:'ccccccccccccccc',displayName:'Alex & <Freund>',avatar:'star',favoriteCatalogId:'original'};
+  let publication={revision:0,source:'',shared:false,shareReviews:false,entries:[],publishedAt:''};
+  let relation='incoming', ownName='', ownAvatar='can';
+  const socialState=()=>({self:{id,displayName:ownName||username,avatar:ownAvatar,favoriteCatalogId:''},code:'ABCDEFGHIJKLMNOP',publication,
+    friends:relation==='accepted'?[{...other,shared:true,publishedAt:'2026-12-13T10:00:00Z'}]:[],incoming:relation==='incoming'?[other]:[],outgoing:relation==='outgoing'?[other]:[],blocks:relation==='blocked'?[other]:[]});
   socket.addEventListener('message',async event=>{
     const message=JSON.parse(event.data);
     if(message.method!=='Fetch.requestPaused')return;
@@ -21,6 +26,14 @@ module.exports = async function installAccountFlow({socket,cdp,evaluate,until,cl
     }else if(route==='/api/tym/register'){
       if(body.inviteCode!=='FRIENDS-2026-TEST'){status=400;data={message:'Einladung nicht verfügbar.'};}
       else {id='bbbbbbbbbbbbbbb';username=body.username;profileName='';status=201;data={registered:true,id};}
+    }else if(route==='/api/tym/friends'){
+      if(request.method==='GET')data=socialState();
+      else if(body.action==='lookup')data={person:other,relationship:relation==='accepted'?'accepted':relation==='none'?'none':'pending',direction:relation};
+      else if(body.action==='view')data={person:other,publication:{shared:true,shareReviews:true,publishedAt:'2026-12-13T10:00:00Z',entries:[{key:'catalog:original',catalogId:'original',name:'Original',rating:5,tags:['Fruchtig']}]}};
+      else if(body.action==='profile'){ownName=body.displayName;ownAvatar=body.avatar;data={saved:true};}
+      else if(body.action==='publish'){publication={...body,shared:true,revision:body.revision+1,publishedAt:'2026-12-13T10:00:00Z'};data={publication};}
+      else if(body.action==='revoke'){publication={revision:publication.revision+1,source:'',shared:false,shareReviews:false,entries:[],publishedAt:''};data={publication};}
+      else{relation=({accept:'accepted',reject:'none',cancel:'none',request:'outgoing',remove:'none',block:'blocked',unblock:'none'})[body.action]||relation;data={saved:true};}
     }else if(route.includes('/member_profiles/')){
       data={items:[{id:'profile',owner:id,displayName:profileName,avatar:'',favoriteCatalogId:'ultra-white'}]};
     }else if(route.includes('/member_preferences/')){
@@ -66,7 +79,11 @@ module.exports = async function installAccountFlow({socket,cdp,evaluate,until,cl
     assert.equal(calls.filter(c=>c.route==='/api/tym/register' && c.method==='POST').length,before);
     await input('#register-confirm',password);
     await evaluate('document.querySelector("#account-register").requestSubmit()');
-    await until('document.querySelector("#account-result").textContent.includes("Konto erstellt")');
+    await until('!document.querySelector("#registration-success").classList.contains("hidden")');
+    assert.match(await evaluate('document.querySelector("#registration-success").textContent'),/Registrierung war erfolgreich/);
+    assert.equal(await evaluate('document.activeElement.id'),'registration-success-title');
+    await screenshot('registration-success');
+    await click('#registration-continue');
     assert.equal(await evaluate('document.querySelector("#register-code").value'),'');
     assert.equal(await evaluate('document.querySelector("#register-password").value'),'');
     assert.equal(await evaluate('localStorage.getItem("monsterTracker.auth.v1")'),null);
@@ -74,6 +91,8 @@ module.exports = async function installAccountFlow({socket,cdp,evaluate,until,cl
     await evaluate('document.querySelector("#account-login").requestSubmit()');
     await until('MonsterAccount.state.phase==="ready"');
     assert.equal(await evaluate('document.querySelector("#account-display-name").textContent'),'new_user');
+    await until('MonsterFriends.state.phase==="ready"');
+    await require('./friends-browser-flow.cjs')({cdp,evaluate,until,click,input,screenshot,assert,calls});
     for(const width of [320,390,768,1440]){
       await cdp('Emulation.setDeviceMetricsOverride',{width,height:900,deviceScaleFactor:1,mobile:width<760});
       assert.equal(await evaluate('document.documentElement.scrollWidth<=innerWidth'),true,'account overflow at '+width);

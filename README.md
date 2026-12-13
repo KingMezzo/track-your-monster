@@ -39,6 +39,6 @@ Nach dem ersten vollständigen Laden bleiben Sammlung, Sortenbilder und Scanner 
 
 ### Deine Daten bleiben bei dir
 
-Deine persönliche Sammlung bleibt im Browser auf deinem Gerät. Der Katalog wird über den privaten Raspi-Endpunkt in config.js geladen; persönliche Sammlung, Bewertungen, Notizen und Verlauf werden dabei nicht übertragen. Beim Löschen der Website-Daten geht die persönliche Sammlung verloren. Ein optionales Konto ermöglicht Anmeldung und die Anzeige des eigenen Profils. Registrierung erfolgt mit einem vom Administrator angelegten Einladungscode; Freundeslisten und Sammlungskopien folgen separat.
+Deine persönliche Sammlung bleibt im Browser auf deinem Gerät. Der Katalog wird über den konfigurierten API-Endpunkt geladen. Ein optionales Konto bietet Registrierung per Einladung, ein eigenes Profil sowie Freunde und Anfragen per Freundescode. Nach einer ausdrücklichen Vorschau kannst du deine Sortenliste und optional Bewertungen und Tags für bestätigte Freunde freigeben. Dieses Gerät aktualisiert anschließend diese Kopie automatisch. Notizen, Mengen und Trinkverlauf bleiben lokal. Beim Löschen der Website-Daten geht die persönliche Sammlung verloren.
 
 <sub>Koffeinwerte vor dem Eintragen mit der Dose abgleichen. Die Übersicht zählt nur eingetragene Dosen. Unabhängiges Fanprojekt, nicht mit Monster Energy verbunden.</sub>

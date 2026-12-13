@@ -52,7 +52,31 @@
   function save() {
     try { localStorage.setItem(LS_KEY, JSON.stringify(state)); }
     catch (e) { toast("Speichern fehlgeschlagen (Speicher voll?)"); }
+    window.dispatchEvent(new CustomEvent("monster:collection"));
   }
+
+  // Explicit allowlist for friends: never return counts, notes, barcodes or history.
+  window.MonsterCollection = {
+    sharedEntries() {
+      let ids={};
+      try { ids=JSON.parse(localStorage.getItem("monsterTracker.sharedIds.v1")) || {}; } catch (_) {}
+      const rows=new Map();
+      for(const [ean,c] of Object.entries(state.cans)) {
+        const p=getProduct(ean), catalog=MonsterDB.catalogFor(p);
+        if(!catalog && p.identificationWarning)continue;
+        if(!catalog && !ids[ean])ids[ean]=crypto.randomUUID();
+        const key=catalog ? "catalog:"+catalog.id : "custom:"+ids[ean];
+        const row={key,catalogId:catalog?.id || "",name:String(catalog?.sub || p.sub || p.name || "Eigene Sorte").slice(0,100),
+          rating:Number.isInteger(c.rating) && c.rating>=0 && c.rating<=5 ? c.rating : 0,
+          tags:Array.isArray(c.tags) ? c.tags.filter(t=>TAGS.includes(t)).sort() : []};
+        // Different barcodes of the same variety are one entry; latest rating wins.
+        const old=rows.get(key);
+        if(!old || (c.reviewUpdated || c.last || c.first || 0)>=old.stamp)rows.set(key,{row,stamp:c.reviewUpdated || c.last || c.first || 0});
+      }
+      try { localStorage.setItem("monsterTracker.sharedIds.v1",JSON.stringify(ids)); } catch (_) {}
+      return [...rows.values()].map(x=>x.row).sort((a,b)=>a.key.localeCompare(b.key));
+    }
+  };
 
   function getProduct(ean) {
     const p = state.custom[ean] || MonsterDB.getLocal(ean) ||
@@ -680,6 +704,7 @@
       if (star) {
         const n = +star.dataset.star;
         c.rating = c.rating === n ? 0 : n;
+        c.reviewUpdated = Date.now();
         save(); renderDetail(); renderVault();
         return;
       }
@@ -687,6 +712,7 @@
       if (tag) {
         const t = tag.dataset.tag;
         c.tags = c.tags.includes(t) ? c.tags.filter(x => x !== t) : c.tags.concat(t);
+        c.reviewUpdated = Date.now();
         save(); renderDetail(); renderVault();
       }
     });
@@ -770,5 +796,8 @@
     };
     window.addEventListener("monster:catalog", updateCatalog);
     window.MonsterOnlineCatalog?.start();
+    window.addEventListener("storage",event=>{
+      if(event.key===LS_KEY){state=loadState();renderAll();window.dispatchEvent(new CustomEvent("monster:collection"));}
+    });
   });
 })();
