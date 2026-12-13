@@ -1,0 +1,10 @@
+﻿/docs/
+
+/pb_data/
+
+/backend/.env
+
+/backend/
+/scripts/
+/tests/catalog-api.test.cjs
+/tests/registration.test.cjs
