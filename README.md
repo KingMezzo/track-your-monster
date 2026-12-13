@@ -1,4 +1,4 @@
-<div align="center">
+﻿<div align="center">
 
 <img src="icons/icon-192.png" width="80" alt="Track your Monster Icon">
 
@@ -35,10 +35,10 @@ Danach startet die App direkt über ihr eigenes Icon.
 
 ### Auch ohne Netz
 
-Nach dem ersten vollständigen Laden bleiben Sammlung, Sortenbilder und Scanner offline verfügbar. Nur die Online-Suche nach unbekannten Barcodes benötigt Internet.
+Nach dem ersten vollständigen Laden bleiben Sammlung, Sortenbilder und Scanner offline verfügbar. Beim App-Start wird der zentrale Katalog über das private Tailscale-Netz aktualisiert. Ohne Verbindung bleibt der gespeicherte Stand verfügbar. Die Online-Suche nach unbekannten Barcodes benötigt Internet.
 
 ### Deine Daten bleiben bei dir
 
-Kein Konto. Keine Cloud-Synchronisierung. Deine Sammlung liegt im Browser auf deinem Gerät. Beim Löschen der Website-Daten geht sie verloren.
+Deine persönliche Sammlung bleibt im Browser auf deinem Gerät. Der Katalog wird über den privaten Raspi-Endpunkt in config.js geladen; persönliche Sammlung, Bewertungen, Notizen und Verlauf werden dabei nicht übertragen. Beim Löschen der Website-Daten geht die persönliche Sammlung verloren. Ein optionales Konto ermöglicht Anmeldung und die Anzeige des eigenen Profils. Registrierung erfolgt mit einem vom Administrator angelegten Einladungscode; Freundeslisten und Sammlungskopien folgen separat.
 
 <sub>Koffeinwerte vor dem Eintragen mit der Dose abgleichen. Die Übersicht zählt nur eingetragene Dosen. Unabhängiges Fanprojekt, nicht mit Monster Energy verbunden.</sub>

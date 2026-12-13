@@ -1,4 +1,4 @@
-/* ==========================================================================
+﻿/* ==========================================================================
    app.js – Monster Tracker
    ========================================================================== */
 (function () {
@@ -193,7 +193,7 @@
   let catalogLine = "Alle";
   function triedCatalogIds() {
     return new Set(Object.keys(state.cans).map(ean => MonsterDB.catalogFor(getProduct(ean)))
-      .filter(Boolean).map(p => p.id));
+      .filter(p => p && MonsterDB.CATALOG.some(active => active.id === p.id)).map(p => p.id));
   }
   function renderCatalog() {
     const tried = triedCatalogIds();
@@ -205,7 +205,7 @@
       (status === "all" || (status === "tried" ? tried.has(p.id) : !tried.has(p.id)))
     ).sort((a, b) => a.sub.localeCompare(b.sub, "de"));
     $("#catalog-tried").textContent = tried.size + " / " + MonsterDB.CATALOG.length;
-    $("#catalog-progress").style.width = (tried.size / MonsterDB.CATALOG.length * 100) + "%";
+    $("#catalog-progress").style.width = (MonsterDB.CATALOG.length ? tried.size / MonsterDB.CATALOG.length * 100 : 0) + "%";
     $("#catalog-summary").textContent = items.length + (items.length === 1 ? " Sorte" : " Sorten");
     $("#catalog-empty").classList.toggle("hidden", items.length > 0);
     $("#catalog-filters").innerHTML = ["Alle", ...new Set(MonsterDB.CATALOG.map(p => p.line))].map(line =>
@@ -761,5 +761,14 @@
     bindEvents();
     renderHeader();
     showView("scan");
+    const updateCatalog = () => {
+      const status = $("#catalog-sync-status");
+      if (status) status.textContent = window.MonsterOnlineCatalog.status;
+      if (!MonsterDB.CATALOG.some(p => p.line === catalogLine)) catalogLine = "Alle";
+      renderAll();
+      // Do not replace active form inputs or rerender the unknown-product form.
+    };
+    window.addEventListener("monster:catalog", updateCatalog);
+    window.MonsterOnlineCatalog?.start();
   });
 })();

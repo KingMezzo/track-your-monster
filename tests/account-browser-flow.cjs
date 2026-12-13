@@ -1,0 +1,98 @@
+﻿/* Browser account flow against deterministic API fixtures; never writes to the Pi. */
+module.exports = async function installAccountFlow({socket,cdp,evaluate,until,click,input,screenshot,assert}) {
+  const calls=[];
+  let id='aaaaaaaaaaaaaaa', username='testuser', profileName='Alex', expired=false;
+  const password='Testing-password-2026';
+  socket.addEventListener('message',async event=>{
+    const message=JSON.parse(event.data);
+    if(message.method!=='Fetch.requestPaused')return;
+    const {requestId,request}=message.params;
+    const route=new URL(request.url).pathname;
+    const body=request.postData?JSON.parse(request.postData):{};
+    calls.push({route,body,method:request.method});
+    let status=200,data={};
+    const identity=()=>({token:'account-session-token',record:{id,username,collectionName:'members'}});
+    if(request.method==='OPTIONS'){status=204;}
+    else if(route.endsWith('/auth-with-password')){
+      if(body.identity===username && body.password===password)data=identity();
+      else {status=400;data={message:'Failed to authenticate.'};}
+    }else if(route.endsWith('/auth-refresh')){
+      if(expired){status=401;}else data=identity();
+    }else if(route==='/api/tym/register'){
+      if(body.inviteCode!=='FRIENDS-2026-TEST'){status=400;data={message:'Einladung nicht verfügbar.'};}
+      else {id='bbbbbbbbbbbbbbb';username=body.username;profileName='';status=201;data={registered:true,id};}
+    }else if(route.includes('/member_profiles/')){
+      data={items:[{id:'profile',owner:id,displayName:profileName,avatar:'',favoriteCatalogId:'ultra-white'}]};
+    }else if(route.includes('/member_preferences/')){
+      data={items:[{id:'prefs',owner:id,shareCollection:false,shareReviews:false}]};
+    }else{status=404;}
+    await cdp('Fetch.fulfillRequest',{requestId,responseCode:status,
+      responseHeaders:[{name:'Content-Type',value:'application/json'},{name:'Access-Control-Allow-Origin',value:'*'},{name:'Cache-Control',value:'no-store'},{name:'Access-Control-Allow-Methods',value:'GET,POST,OPTIONS'},{name:'Access-Control-Allow-Headers',value:'Content-Type,Authorization'}],
+      body:status===204?'':Buffer.from(JSON.stringify(data)).toString('base64')});
+  });
+  await cdp('Fetch.enable',{patterns:[{urlPattern:'https://homecloud.tail25ac71.ts.net:10000/api/*'}]});
+  return async function run(){
+    await click('[data-view="friends"]');
+    await screenshot('account-login');
+    assert.equal(await evaluate('document.querySelector("#account-login").classList.contains("hidden")'),false);
+    await input('#login-username','testuser');await input('#login-password','wrong-password');
+    await evaluate('document.querySelector("#account-login").requestSubmit()');
+    await until('MonsterAccount.state.phase==="guest" && !!MonsterAccount.state.error');
+    assert.match(await evaluate('document.querySelector("#account-error").textContent'),/Benutzername oder Passwort/);
+    await input('#login-username','TESTUSER');await input('#login-password',password);
+    await evaluate('document.querySelector("#account-login").requestSubmit()');
+    await until('MonsterAccount.state.phase==="ready"');
+    assert.equal(await evaluate('document.querySelector("#account-display-name").textContent'),'Alex');
+    assert.equal(await evaluate('document.querySelector("#account-share-collection").textContent'),'Deaktiviert');
+    assert.equal(await evaluate('document.querySelector("#login-password").value'),'');
+    const personal='{"private":"unchanged"}';
+    await evaluate('localStorage.setItem("monsterTracker.v1",'+JSON.stringify(personal)+')');
+    assert.equal(await evaluate('localStorage.getItem("monsterTracker.auth.v1").includes('+JSON.stringify(password)+')'),false);
+    await screenshot('account-profile');
+    await cdp('Page.reload');
+    await until('window.MonsterAccount?.state.phase==="ready"');
+    assert.ok(calls.some(c=>c.route.endsWith('/auth-refresh')));
+    await click('[data-view="friends"]');
+    await click('#account-logout');
+    assert.equal(await evaluate('localStorage.getItem("monsterTracker.auth.v1")'),null);
+    assert.equal(await evaluate('localStorage.getItem("monsterTracker.v1")'),personal);
+    await click('#account-show-register');
+    await input('#register-code','FRIENDS-2026-TEST');
+    await input('#register-username','new_user');
+    await input('#register-password',password);await input('#register-confirm','different-password');
+    const before=calls.filter(c=>c.route==='/api/tym/register' && c.method==='POST').length;
+    await evaluate('document.querySelector("#account-register").requestSubmit()');
+    assert.match(await evaluate('document.querySelector("#account-result").textContent'),/stimmen nicht/);
+    assert.equal(calls.filter(c=>c.route==='/api/tym/register' && c.method==='POST').length,before);
+    await input('#register-confirm',password);
+    await evaluate('document.querySelector("#account-register").requestSubmit()');
+    await until('document.querySelector("#account-result").textContent.includes("Konto erstellt")');
+    assert.equal(await evaluate('document.querySelector("#register-code").value'),'');
+    assert.equal(await evaluate('document.querySelector("#register-password").value'),'');
+    assert.equal(await evaluate('localStorage.getItem("monsterTracker.auth.v1")'),null);
+    await input('#login-password',password);
+    await evaluate('document.querySelector("#account-login").requestSubmit()');
+    await until('MonsterAccount.state.phase==="ready"');
+    assert.equal(await evaluate('document.querySelector("#account-display-name").textContent'),'new_user');
+    for(const width of [320,390,768,1440]){
+      await cdp('Emulation.setDeviceMetricsOverride',{width,height:900,deviceScaleFactor:1,mobile:width<760});
+      assert.equal(await evaluate('document.documentElement.scrollWidth<=innerWidth'),true,'account overflow at '+width);
+    }
+    await cdp('Emulation.setDeviceMetricsOverride',{width:390,height:844,deviceScaleFactor:1,mobile:true});
+    await screenshot('account-profile-mobile');
+    expired=true;
+    await cdp('Page.reload');
+    await until('window.MonsterAccount?.state.phase==="guest" && !!MonsterAccount.state.error');
+    await click('[data-view="friends"]');
+    assert.equal(await evaluate('localStorage.getItem("monsterTracker.auth.v1")'),null);
+    assert.equal(await evaluate('document.querySelector("#account-display-name").textContent'),'');
+    await click('#account-show-register');
+    for(const width of [320,390]){
+      await cdp('Emulation.setDeviceMetricsOverride',{width,height:844,deviceScaleFactor:1,mobile:true});
+      assert.equal(await evaluate('document.documentElement.scrollWidth<=innerWidth'),true,'register overflow at '+width);
+    }
+    await screenshot('account-register-mobile');
+    assert.ok(calls.filter(c=>c.route==='/api/tym/register' && c.method==='POST').every(c=>Object.keys(c.body).sort().join(',')==='inviteCode,password,username'));
+    console.log('PASS: Account UI login, invalid credentials, token refresh, logout, registration, password clearing, local-data preservation and mobile layouts (API fixtures, no real account writes).');
+  };
+};

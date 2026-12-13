@@ -1,4 +1,4 @@
-/* Barcode → Sorte → lokales Foto. OpenFoodFacts liefert ausschließlich Produktdaten. */
+﻿/* Barcode → Sorte → lokales Foto. OpenFoodFacts liefert ausschließlich Produktdaten. */
 (function () {
   "use strict";
   const CATALOG = window.MonsterCatalog;
@@ -25,12 +25,13 @@
     // UPC-A, EAN-13 und GTIN-14 mit führenden Nullen sind äquivalent.
     return /^\d{12,14}$/.test(digits) ? digits.padStart(14, "0") : digits;
   }
-  function byId(id) { return CATALOG.find(p => p.id === id) || null; }
+  function byId(id) { return CATALOG.find(p => p.id === id) || window.MonsterCatalogArchive?.[id] || null; }
   function mappedId(ean) {
     if (String(ean).startsWith("catalog:")) return String(ean).slice(8);
     const key = barcodeKey(ean);
     const custom = readMappings();
     if (custom[key]?.origin === "manual") return custom[key].id;
+    if (window.MonsterOnlineCatalog?.hasSnapshot) return window.MonsterSharedBarcodes[key] || custom[key]?.id || null;
     const known = Object.keys(BARCODE_MAP).find(code => barcodeKey(code) === key);
     return known ? BARCODE_MAP[known] : custom[key]?.id || null;
   }

@@ -1,5 +1,8 @@
-/* Bump the version whenever the app shell or the local catalog changes. */
-const CACHE = 'monster-app-v2';
+﻿/* Bump the version whenever the app shell or the local catalog changes. */
+importScripts('./config.js');
+const CACHE = 'monster-app-v4';
+const CATALOG_IMAGES = 'monster-catalog-images-v1';
+const CATALOG_ORIGIN = new URL(globalThis.MonsterConfig.apiBase).origin;
 const ROOT = new URL('./', self.location.href);
 const HOME = new URL('index.html', ROOT).href;
 self.addEventListener('install', event => {
@@ -22,6 +25,22 @@ self.addEventListener('activate', event => {
 });
 self.addEventListener('fetch', event => {
   const url = new URL(event.request.url);
+  if (event.request.method === 'GET' && url.origin === CATALOG_ORIGIN &&
+      url.pathname.startsWith('/api/files/catalog_products/')) {
+    event.respondWith((async () => {
+      const cache = await caches.open(CATALOG_IMAGES);
+      const cached = await cache.match(event.request);
+      if (cached) return cached;
+      try {
+        const response = await fetch(event.request);
+        if (response.ok && response.headers.get('content-type')?.startsWith('image/')) {
+          await cache.put(event.request, response.clone());
+        }
+        return response;
+      } catch (_) { return Response.error(); }
+    })());
+    return;
+  }
   if (event.request.method !== 'GET' || url.origin !== ROOT.origin || !url.pathname.startsWith(ROOT.pathname)) return;
   event.respondWith((async () => {
     const cache = await caches.open(CACHE);

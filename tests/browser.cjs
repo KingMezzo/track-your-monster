@@ -7,6 +7,8 @@ const http = require('node:http');
 const { spawn } = require('node:child_process');
 const assert = require('node:assert/strict');
 const root = path.resolve(__dirname, '..');
+const liveCatalog = process.env.MONSTER_TEST_LIVE_CATALOG === '1';
+const accountFlow = process.env.MONSTER_TEST_ACCOUNT === '1';
 const pause = ms => new Promise(resolve => setTimeout(resolve, ms));
 const temp = fs.mkdtempSync(path.join(os.tmpdir(), 'monster-ui-'));
 const edgeCore = path.join(process.env['ProgramFiles(x86)'] || 'C:\\Program Files (x86)', 'Microsoft', 'EdgeCore');
@@ -83,12 +85,44 @@ async function screenshot(name) {
     if (message.method === 'Network.requestWillBeSent') requests.push(message.params.request.url);
   });
   await cdp('Runtime.enable'); await cdp('Page.enable'); await cdp('Network.enable');
-  await cdp('Network.setBlockedURLs', { urls: ['*unpkg.com*', '*openfoodfacts.org*'] });
+  await cdp('Network.setBlockedURLs', { urls: ['*unpkg.com*', '*openfoodfacts.org*', ...(liveCatalog || accountFlow ? [] : ['*homecloud.tail25ac71.ts.net*'])] });
   await cdp('Emulation.setDeviceMetricsOverride', { width: 1440, height: 1080, deviceScaleFactor: 1, mobile: false });
+  const runAccountFlow=accountFlow ? await require('./account-browser-flow.cjs')({socket,cdp,evaluate,until,click,input,screenshot,assert}) : null;
   await cdp('Page.navigate', { url });
   await until('!!window.MonsterDB && !!document.querySelector("#manual-form")');
   await evaluate('navigator.serviceWorker.ready');
   await until('!!navigator.serviceWorker.controller');
+  if (accountFlow) { await runAccountFlow(); assert.deepEqual(errors, [], 'No uncaught exceptions'); return; }
+  if (liveCatalog) {
+    await evaluate('window.MonsterOnlineCatalog.start()');
+    const state = await evaluate(`({status:MonsterOnlineCatalog.status, cached:MonsterOnlineCatalog.hasSnapshot,
+      count:MonsterDB.CATALOG.length, barcode:MonsterDB.getLocal('5060337500401')?.id})`);
+    assert.equal(state.cached, true, JSON.stringify(state));
+    assert.equal(state.status, 'Katalog aktuell');
+    assert.equal(state.count, 32);
+    assert.equal(state.barcode, 'ultra-white');
+    assert.equal(requests.filter(u => u.endsWith('/api/tym/catalog')).length, 1, 'One startup request');
+    await click('[data-view="catalog"]');
+    await evaluate('Promise.all([...document.querySelectorAll(".catalog-card img")].map(img=>{img.loading="eager";return img.decode()}))');
+    assert.equal(await evaluate('[...document.querySelectorAll(".catalog-card img")].every(img=>img.naturalWidth>0)'), true);
+    await screenshot('catalog-live');
+    await evaluate(`localStorage.setItem('monsterTracker.v1',JSON.stringify({cans:{'catalog:mango-loco':{count:1,rating:4,tags:['Fruchtig'],note:'Privat bleibt lokal',first:1}},log:[{ts:1,ean:'catalog:mango-loco',mg:155,name:'Monster Mango Loco'}],custom:{}}))`);
+    await cdp('Network.clearBrowserCache');
+    await cdp('Network.emulateNetworkConditions', {offline:true,latency:0,downloadThroughput:0,uploadThroughput:0});
+    await cdp('Page.reload');
+    await until('!!window.MonsterOnlineCatalog && !!document.querySelector("#manual-form")');
+    assert.equal(await evaluate('MonsterOnlineCatalog.hasSnapshot'), true);
+    assert.equal(await evaluate('MonsterDB.getLocal("5060337500401").id'), 'ultra-white');
+    await click('[data-view="catalog"]');
+    await evaluate('Promise.all([...document.querySelectorAll(".catalog-card img")].map(img=>{img.loading="eager";return img.decode()}))');
+    assert.equal(await evaluate('document.querySelectorAll(".catalog-card").length'), 32);
+    assert.equal(await evaluate('JSON.parse(localStorage.getItem("monsterTracker.v1")).cans["catalog:mango-loco"].note'), 'Privat bleibt lokal');
+    assert.equal(await evaluate('JSON.parse(localStorage.getItem("monsterTracker.v1")).log[0].mg'), 155);
+    await screenshot('catalog-offline');
+    assert.deepEqual(errors, [], 'No uncaught exceptions');
+    console.log('PASS: Live Raspi snapshot, CORS, 32 decoded images, barcode lookup, one startup fetch, offline reload without HTTP cache, personal data preserved.');
+    return;
+  }
   const installability = await cdp('Page.getInstallabilityErrors');
   assert.deepEqual(installability.installabilityErrors, [], 'PWA installability criteria');
   await pause(200);
@@ -170,7 +204,7 @@ async function screenshot(name) {
   for (const width of [320, 768, 1024]) {
     await cdp('Emulation.setDeviceMetricsOverride', { width, height: 900, deviceScaleFactor: 1, mobile: width < 760 });
     for (const view of ['scan', 'catalog', 'health', 'settings']) {
-      await click('[data-view="' + view + '"]');
+      await click(view === 'settings' ? '[data-goto="settings"]' : '[data-view="' + view + '"]');
       assert.equal(await evaluate('document.documentElement.scrollWidth <= innerWidth'), true, view + ' overflow at ' + width);
     }
   }
