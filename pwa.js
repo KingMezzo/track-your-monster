@@ -6,8 +6,8 @@
   let prompt = null;
   function render() {
     button.classList.toggle('hidden', !prompt || installed());
-    help.textContent = installed() ? 'Die App läuft bereits als installierte Web-App.' :
-      'Im Browser-Menü „App installieren“ wählen. Auf iPhone und iPad: in Safari „Teilen“ und „Zum Home-Bildschirm“ öffnen.';
+    help.textContent = installed() ? 'App installiert.' :
+      /iPad|iPhone|iPod/.test(navigator.userAgent) ? 'Safari: Teilen → Zum Home-Bildschirm.' : 'Browsermenü → App installieren.';
   }
   window.addEventListener('beforeinstallprompt', event => {
     event.preventDefault(); prompt = event; render();

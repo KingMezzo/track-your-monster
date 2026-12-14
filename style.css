@@ -381,6 +381,9 @@ textarea.input { width: 100%; resize: vertical; min-height: 100px; line-height: 
 .sharing-switch::before { content:""; position:absolute; width:20px; height:20px; top:3px; left:3px; border-radius:50%; background:var(--text); transition:transform .15s; }
 .sharing-switch:checked { background:var(--neon); border-color:var(--neon); }
 .sharing-switch:checked::before { transform:translateX(20px); background:var(--bg); }
+.sharing-switch:disabled { opacity:.4; cursor:not-allowed; }
+.sharing-setting:has(input:disabled) { color:var(--muted); cursor:default; }
+.settings-reset summary { padding:16px 0; min-height:48px; color:var(--danger); cursor:pointer; }
 .sharing-switch:focus-visible { outline:2px solid var(--neon); outline-offset:4px; }
 .sharing-footer { padding-top:20px; }
 .sharing-footer > .btn { width:100%; }

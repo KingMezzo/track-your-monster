@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#141511">
-  <meta name="description" content="Deine Monster-Sammlung. Dosen scannen, Sorten entdecken und deinen Geschmack festhalten.">
+  <meta name="description" content="Monster-Sorten scannen, sammeln und bewerten.">
   <title>Track your Monster — Deine Dosensammlung</title>
   <link rel="stylesheet" href="style.css">
   <link rel="manifest" href="manifest.webmanifest">
@@ -50,17 +50,14 @@
     <section id="view-scan" class="view" aria-label="Dose scannen">
       <div class="scan-intro">
         <div class="intro-copy">
-          <p class="eyebrow">DEINE DOSEN. DEIN GESCHMACK.</p>
-          <h1>NOCH EINE DOSE.<br><span>NEUE LIEBLINGSSORTE?</span></h1>
-          <p class="intro-description">Barcode scannen. Geschmack festhalten.<br>Und wissen, welche du nochmal holen würdest.</p>
-          <div class="intro-stats"><span><b id="home-tried">0</b> Sorten probiert</span><span><b id="home-total">32</b> zu entdecken</span></div>
+          <h1>Dose scannen</h1>
+          <div class="intro-stats"><span><b id="home-tried">0</b> Sorten erfasst</span><span><b id="home-total">32</b> im Katalog</span></div>
         </div>
         <div class="can-lineup" aria-hidden="true">
           <span class="lineup-word">MONSTER</span>
           <img class="lineup-can lineup-left" src="monster_pictures/monster-ultra-white.webp" alt="">
           <img class="lineup-can lineup-right" src="monster_pictures/monster-mango-loco.webp" alt="">
           <img class="lineup-can lineup-center" src="monster_pictures/monster-original.webp" alt="">
-          <span class="lineup-caption">FIND YOUR FLAVOR.</span>
         </div>
       </div>
       <div class="scan-workspace">
@@ -70,7 +67,7 @@
             <div id="reader"></div>
             <div id="reader-placeholder" class="reader-placeholder">
               <div class="scan-reticle"><svg viewBox="0 0 160 64" aria-hidden="true"><path d="M16 7v50m8-50v50m6-50v50m13-50v50m5-50v50m10-50v50m7-50v50m14-50v50m5-50v50m9-50v50m13-50v50m6-50v50m10-50v50m6-50v50m12-50v50"/></svg></div>
-              <p>Der nächste Fund wartet.</p><span>Halte den Barcode vor die Kamera.</span>
+              <span>Barcode vor die Kamera halten.</span>
             </div>
           </div>
           <p id="scan-msg" class="scan-msg" role="status"></p>
@@ -79,18 +76,18 @@
         </div>
         <div class="scan-aside">
           <form id="manual-form" class="panel manual-panel" autocomplete="off">
-            <p class="eyebrow">GEHT AUCH OHNE KAMERA</p><h2>Code eintippen.</h2>
+            <h2>Barcode eingeben</h2>
             <label for="manual-ean" class="label">Barcode auf deiner Dose</label>
             <div class="input-row"><input id="manual-ean" class="input flex-1" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="14" placeholder="z. B. 5060337500401" required><button class="btn btn-ghost" type="submit">Suchen</button></div>
-            <p class="hint">Die Zahl unter dem Strichcode. Unbekannte Sorten kannst du selbst zuordnen.</p>
+            <p class="hint">Zahl unter dem Strichcode.</p>
           </form>
-          <button class="browse-banner" type="button" data-goto="catalog"><span class="eyebrow">SCHON ALLE PROBIERT?</span><strong>Da geht noch was.</strong><span class="browse-link">Alle Sorten entdecken <span class="browse-plus" aria-hidden="true">+</span></span></button>
+          <button class="browse-banner" type="button" data-goto="catalog"><strong>Katalog</strong><span class="browse-link">Alle Sorten ansehen <span class="browse-plus" aria-hidden="true">→</span></span></button>
         </div>
       </div>
     </section>
 
     <section id="view-catalog" class="view hidden" aria-labelledby="catalog-title">
-      <div class="page-heading"><div><p class="eyebrow">DAS DOSENREGAL</p><h1 id="catalog-title">ALLE SORTEN<span class="text-neon">.</span></h1><p class="intro-description">Alte Favoriten. Neue Kandidaten. Finde deinen nächsten.</p></div><div class="collection-score"><b id="catalog-tried">0 / 32</b><span>Sorten probiert</span></div></div>
+      <div class="page-heading"><div><h1 id="catalog-title">Alle Sorten</h1></div><div class="collection-score"><b id="catalog-tried">0 / 32</b><span>Sorten erfasst</span></div></div>
       <div class="collection-progress" aria-hidden="true"><div id="catalog-progress"></div></div>
       <div class="catalog-toolbar"><label class="search-field" for="catalog-search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><circle cx="10" cy="10" r="6.5"/><path d="m15 15 6 6"/></svg><input id="catalog-search" type="search" placeholder="Deine Sorte suchen …" autocomplete="off"></label><label class="status-filter"><span class="sr-only">Probierstatus</span><select id="catalog-status" class="input"><option value="all">Alle Sorten</option><option value="tried">Schon probiert</option><option value="untried">Noch offen</option></select></label></div>
       <div id="catalog-filters" class="catalog-filters" role="group" aria-label="Produktlinie"></div>
@@ -173,12 +170,11 @@
     </section>
 
     <section id="view-settings" class="view hidden" aria-labelledby="settings-title">
-      <div class="page-heading"><div><p class="eyebrow">ALLES AN SEINEM PLATZ</p><h1 id="settings-title">EINSTELLUNGEN<span class="text-neon">.</span></h1></div></div>
+      <div class="page-heading"><h1 id="settings-title">Einstellungen</h1></div>
       <button class="settings-account-link" type="button" data-goto="account"><span><strong>Konto &amp; Freigaben</strong><span class="hint">Profil, Sammlungsfreigabe und Anmeldung</span></span><span aria-hidden="true">→</span></button>
-      <div class="panel"><h2>Dein Dosenregal. Als App.</h2><p id="install-help" class="hint">Installiere die App über das Menü deines Browsers.</p><button id="btn-install" class="btn btn-neon mt-4 hidden" type="button">App installieren</button><p id="catalog-sync-status" class="hint" role="status">Gespeicherter Katalog</p><p id="offline-help" class="hint">Nach dem ersten Laden sind Sammlung, Sortenbilder und Scanner auch offline verfügbar. Für die Suche nach neuen Barcodes braucht die App Internet.</p></div>
-      <div class="settings-layout"><div class="panel"><h2>Bleibt bei dir.</h2><p class="hint">Sammlung, Bewertungen, Notizen und dein persönlicher Verlauf bleiben in diesem Browser. Dein optionales Konto ist für die Onlinefunktionen da.</p><h3 class="section-label">Produktbilder &amp; Barcodes</h3><p class="hint">Die Dosenbilder stammen aus dem lokalen Bilderordner. OpenFoodFacts ergänzt Produktnamen und Nährwerte für unbekannte Barcodes. Du kannst die Sorte bei jedem Eintrag selbst korrigieren.</p></div><div class="panel"><h2>Neu anfangen.</h2><p class="hint">Löscht die gesamte Sammlung, Bewertungen, Notizen, den Koffeinverlauf und deine gespeicherten Barcode-Zuordnungen.</p><button id="btn-reset" class="btn btn-danger mt-4" type="button">Alle Daten zurücksetzen</button></div></div>
+      <div class="settings-layout"><div class="panel"><h2>App</h2><p id="install-help" class="hint">Über das Browsermenü installieren.</p><button id="btn-install" class="btn btn-neon mt-4 hidden" type="button">App installieren</button><p id="catalog-sync-status" class="hint" role="status">Gespeicherter Katalog</p><p id="offline-help" class="hint">Nach dem ersten Laden offline nutzbar.</p></div><div class="panel"><h2>Lokale Daten</h2><p class="hint">Sammlung und Verlauf sind auf diesem Gerät gespeichert.</p><details class="settings-reset"><summary>Daten löschen</summary><p class="hint">Löscht Sammlung, Bewertungen, Notizen, Verlauf und Barcode-Zuordnungen auf diesem Gerät.</p><button id="btn-reset" class="btn btn-danger" type="button">Lokale Daten löschen</button></details></div></div>
     </section>
-    <footer class="app-footer"><span>TRACK YOUR MONSTER</span><span>Eine Sammlung. Ganz dein Geschmack.</span></footer>
+    <footer class="app-footer"><span>TRACK YOUR MONSTER</span></footer>
   </main>
 
   <div id="modal-scan" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="scan-modal-title"><div class="modal-card"><button class="modal-close" type="button" data-close="modal-scan" aria-label="Schließen">×</button><div id="scan-modal-body"></div></div></div>
