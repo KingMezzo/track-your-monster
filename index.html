@@ -172,7 +172,7 @@
     <section id="view-settings" class="view hidden" aria-labelledby="settings-title">
       <div class="page-heading"><h1 id="settings-title">Einstellungen</h1></div>
       <button class="settings-account-link" type="button" data-goto="account"><span><strong>Konto &amp; Freigaben</strong><span class="hint">Profil, Sammlungsfreigabe und Anmeldung</span></span><span aria-hidden="true">→</span></button>
-      <div class="settings-layout"><div class="panel"><h2>App</h2><p id="install-help" class="hint">Über das Browsermenü installieren.</p><button id="btn-install" class="btn btn-neon mt-4 hidden" type="button">App installieren</button><p id="catalog-sync-status" class="hint" role="status">Gespeicherter Katalog</p><p id="offline-help" class="hint">Nach dem ersten Laden offline nutzbar.</p></div><div class="panel"><h2>Lokale Daten</h2><p class="hint">Sammlung und Verlauf sind auf diesem Gerät gespeichert.</p><details class="settings-reset"><summary>Daten löschen</summary><p class="hint">Löscht Sammlung, Bewertungen, Notizen, Verlauf und Barcode-Zuordnungen auf diesem Gerät.</p><button id="btn-reset" class="btn btn-danger" type="button">Lokale Daten löschen</button></details></div></div>
+      <div class="settings-layout"><div class="panel"><h2>App</h2><p id="install-help" class="hint">Über das Browsermenü installieren.</p><button id="btn-install" class="btn btn-neon mt-4 hidden" type="button">App installieren</button><p id="catalog-sync-status" class="hint" role="status">Gespeicherter Katalog</p><p id="offline-help" class="hint">Nach dem ersten Laden offline nutzbar.</p></div><div class="panel"><h2>Daten &amp; Konto</h2><details class="settings-reset"><summary>Lokale Daten löschen</summary><p class="hint">Löscht Sammlung, Bewertungen, Notizen, Verlauf und Barcode-Zuordnungen auf diesem Gerät.</p><button id="btn-reset" class="btn btn-danger" type="button">Lokale Daten löschen</button></details><details class="settings-reset" id="account-delete-details"><summary>Onlinekonto löschen</summary><p class="hint">Löscht dein Konto, Profil, Freunde und Freigaben dauerhaft. Die lokale Sammlung bleibt erhalten.</p><p id="account-delete-login" class="hint">Bitte zuerst anmelden.</p><form id="account-delete-form" class="hidden"><label class="label" for="account-delete-password">Mit deinem Passwort bestätigen</label><input id="account-delete-password" class="input w-full" type="password" autocomplete="current-password" required maxlength="128"><button id="account-delete-submit" class="btn btn-danger mt-3" type="submit">Konto endgültig löschen</button></form></details><p id="account-delete-result" role="status" class="hint"></p></div></div>
     </section>
     <footer class="app-footer"><span>TRACK YOUR MONSTER</span></footer>
   </main>
@@ -186,6 +186,7 @@
   <script src="config.js"></script>
   <script src="online-catalog.js"></script>
   <script src="database.js"></script>
+  <script src="collection-store.js"></script>
   <script src="account.js"></script>
   <script src="app.js"></script>
   <script src="friends.js"></script>

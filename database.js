@@ -117,7 +117,7 @@
   async function resolve(ean) { return getLocal(ean) || fetchOFF(ean); }
   window.MonsterDB = {
     CATALOG, BARCODE_MAP, MAP_KEY, DEFAULT_ACCENT,
-    byId, getLocal, catalogFor, localImage, linkBarcode, matchVariant,
+    byId, getLocal, catalogFor, localImage, linkBarcode, matchVariant, barcodeKey,
     resolve, fetchOFF, placeholder,
     clearMappings() { localStorage.removeItem(MAP_KEY); localStorage.removeItem("monsterTracker.barcodeMap.v1"); }
   };

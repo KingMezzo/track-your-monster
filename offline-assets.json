@@ -6,6 +6,7 @@
     "config.js",
     "online-catalog.js",
     "database.js",
+    "collection-store.js",
     "account.js",
     "account-ui.js",
     "friends.js",

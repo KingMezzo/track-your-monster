@@ -99,3 +99,17 @@ test('registration failures never echo arbitrary server text or credentials',asy
   const s=setup(()=>({status:400,data:{message:'secret details'}}));
   await assert.rejects(s.account.register({username:'new',password:'password',inviteCode:'CODE-1234'}),/Prüfe Einladung/);
 });
+test('account deletion sends no target ID and clears the session only after confirmed deletion',async()=>{
+  const s=setup(url=>url.endsWith('/api/tym/friends')?{data:{deleted:true}}:normal(url));
+  await s.account.signIn('testuser','test password');s.storage.set('monsterTracker.v1','private collection');
+  await s.account.deleteAccount('confirm password');
+  const body=JSON.parse(s.calls.at(-1).options.body);assert.deepEqual(body,{action:'delete-account',password:'confirm password'});
+  assert.equal(s.account.state.phase,'guest');assert.equal(s.storage.get('monsterTracker.auth.v1'),undefined);
+  assert.equal(s.storage.get('monsterTracker.v1'),'private collection');
+});
+test('failed or unconfirmed account deletion preserves the current session and local data',async()=>{
+  const s=setup(url=>url.endsWith('/api/tym/friends')?{status:400,data:{message:'Passwort stimmt nicht.'}}:normal(url));
+  await s.account.signIn('testuser','test password');
+  await assert.rejects(s.account.deleteAccount('wrong'),/Passwort stimmt nicht/);
+  assert.equal(s.account.state.phase,'ready');assert.ok(s.storage.get('monsterTracker.auth.v1'));
+});

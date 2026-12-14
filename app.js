@@ -92,6 +92,23 @@
   function imageSrc(p) {
     return MonsterDB.localImage(p) || MonsterDB.placeholder(accentOf(p));
   }
+  function collectionIdentity(ean) {
+    const item = MonsterDB.catalogFor(getProduct(ean));
+    return item ? "catalog:" + item.id : "barcode:" + MonsterDB.barcodeKey(ean);
+  }
+  function consolidateCollection() {
+    const before = JSON.stringify(state);
+    const note = document.getElementById("detail-note");
+    const editing = note && note === document.activeElement;
+    const selection = editing ? [note.selectionStart,note.selectionEnd] : null;
+    const result = MonsterCollectionStore.consolidate(state, collectionIdentity);
+    if (detailEan && result.aliases[detailEan]) detailEan = result.aliases[detailEan];
+    if (result.changed) {
+      try { if(!localStorage.getItem("monsterTracker.collectionBackup.v1"))localStorage.setItem("monsterTracker.collectionBackup.v1",before); } catch (_) {}
+      if(editing && state.cans[detailEan]) { note.value=state.cans[detailEan].note;note.setSelectionRange(...selection); }
+    }
+    return result.changed;
+  }
   function catalogOptions(selected) {
     return '<option value="">Eigene / andere Sorte</option>' + MonsterDB.CATALOG.slice()
       .sort((a, b) => a.sub.localeCompare(b.sub, "de")).map(p =>
@@ -105,6 +122,7 @@
       catalogId: id, accent: item ? item.accent : product.accent, source: "custom", identificationVersion: 2
     });
     state.custom[product.ean] = updated;
+    consolidateCollection();
     save();
     return updated;
   }
@@ -143,10 +161,15 @@
   /* ---------- Aktionen ---------- */
   function addCan(ean, product) {
     state.custom[ean] = product;
+    const identity = collectionIdentity(ean);
+    const target = Object.keys(state.cans).find(key => collectionIdentity(key) === identity) || ean;
+    const barcode = ean;
+    ean = target;
+    state.custom[ean] = {...product, ean};
     const c = state.cans[ean] || (state.cans[ean] = { count: 0, rating: 0, tags: [], note: "", first: Date.now() });
     c.count += 1;
     c.last = Date.now();
-    state.log.push({ ts: Date.now(), ean: ean, name: product.name + (product.sub ? " " + product.sub : ""), mg: +product.mg || 0 });
+    state.log.push({ ts: Date.now(), ean, ...(barcode !== ean ? {barcode} : {}), name: product.name + (product.sub ? " " + product.sub : ""), mg: +product.mg || 0 });
     save();
     renderAll();
   }
@@ -372,13 +395,13 @@
     const modal = $("#" + id);
     modal.classList.remove("hidden");
     document.body.style.overflow = "hidden";
-    modal.querySelector("button, input, select, textarea").focus();
+    modal.querySelector("button, input, select, textarea").focus({preventScroll:true});
   }
   function closeModal(id) {
     $("#" + id).classList.add("hidden");
     if (!$$(".modal").some(m => !m.classList.contains("hidden"))) {
       document.body.style.overflow = "";
-      if (modalTrigger && modalTrigger.isConnected) modalTrigger.focus();
+      if (modalTrigger && modalTrigger.isConnected) modalTrigger.focus({preventScroll:true});
     }
     if (id === "modal-detail") detailEan = null;
   }
@@ -429,9 +452,11 @@
       $("#scan-limit-notice").classList.toggle("hidden", after <= LIMIT);
     });
     $("#scan-confirm").addEventListener("click", () => {
+      if ($("#scan-confirm").disabled) return;
       const input = $("#scan-mg");
       if (!input.reportValidity() || input.value === "") { input.focus(); return; }
       product = Object.assign({}, product, { mg: Number(input.value) });
+      $("#scan-confirm").disabled = true;
       addCan(product.ean, product);
       closeModal("modal-scan");
       toast((product.sub || product.name) + " zur Sammlung hinzugefügt");
@@ -508,14 +533,17 @@
       $("#detail-catalog").focus();
     });
     const note = $("#detail-note");
-    note.addEventListener("input", () => { c.note = note.value; save(); });
-    $("#detail-minus").addEventListener("click", () => { removeCan(ean); });
+    note.addEventListener("input", () => { const current=state.cans[detailEan];if(current){current.note = note.value; save();} });
+    $("#detail-minus").addEventListener("click", () => { removeCan(detailEan); });
   }
 
   /* ---------- Scanner ---------- */
   let scanner = null;
   let scanning = false;
   let handling = false;
+  let scannerStarting = false;
+  let scannerEpoch = 0;
+  let scannerScroll = 0;
 
   function setScanMsg(text, isError) {
     const el = $("#scan-msg");
@@ -524,14 +552,22 @@
   }
 
   function setScanUi(on) {
+    const wasOn = scanning;
+    if (on && !wasOn) {
+      scannerScroll = window.scrollY;
+      document.body.style.setProperty("--scan-scroll", -scannerScroll + "px");
+    }
     scanning = on;
+    document.body.classList.toggle("scanner-active", on);
+    document.body.style.overflow = on ? "hidden" : ($$(".modal").some(m => !m.classList.contains("hidden")) ? "hidden" : "");
     $("#reader-wrap").classList.toggle("live", on);
     $("#btn-scan-start").classList.toggle("hidden", on);
     $("#btn-scan-stop").classList.toggle("hidden", !on);
+    if (!on && wasOn) window.scrollTo({top:scannerScroll,behavior:"instant"});
   }
 
   async function startScanner() {
-    if (scanning) return;
+    if (scanning || scannerStarting) return;
     if (typeof Html5Qrcode === "undefined") {
       setScanMsg("Scanner-Bibliothek konnte nicht geladen werden. Bitte Verbindung prüfen oder Code manuell eingeben.", true);
       return;
@@ -540,6 +576,10 @@
       setScanMsg("Kamerazugriff braucht HTTPS (oder localhost). Nutze GitHub Pages über https:// oder gib den Code manuell ein.", true);
       return;
     }
+    const ticket = ++scannerEpoch;
+    scannerStarting = true;
+    document.activeElement?.blur();
+    setScanUi(true);
     try {
       const fmts = window.Html5QrcodeSupportedFormats
         ? [Html5QrcodeSupportedFormats.EAN_13, Html5QrcodeSupportedFormats.EAN_8, Html5QrcodeSupportedFormats.UPC_A, Html5QrcodeSupportedFormats.UPC_E]
@@ -551,6 +591,7 @@
         { facingMode: "environment" },
         {
           fps: 10,
+          aspectRatio: 4 / 3,
           qrbox: (w, h) => {
             const width = Math.floor(Math.min(w * 0.9, 340));
             return { width: width, height: Math.floor(Math.min(h * 0.8, width * 0.55)) };
@@ -559,9 +600,14 @@
         onDecoded,
         function () { /* pro Frame ohne Treffer – ignorieren */ }
       );
+      if (ticket !== scannerEpoch) {
+        try { await scanner.stop(); scanner.clear(); } catch (_) {}
+        return;
+      }
       setScanUi(true);
       setScanMsg("Halte den Barcode der Dose in den Rahmen.");
     } catch (err) {
+      if (ticket !== scannerEpoch) return;
       setScanUi(false);
       const name = err && (err.name || err.message || String(err));
       if (/NotAllowed|Permission/i.test(name)) {
@@ -571,10 +617,12 @@
       } else {
         setScanMsg("Kamera konnte nicht gestartet werden: " + name, true);
       }
-    }
+    } finally { scannerStarting = false; }
   }
 
   async function stopScanner() {
+    ++scannerEpoch;
+    if (scannerStarting) { setScanUi(false); setScanMsg(""); return; }
     if (!scanner || !scanning) { setScanUi(false); return; }
     try { await scanner.stop(); } catch (e) { /* bereits gestoppt */ }
     try { scanner.clear(); } catch (e) { /* ignorieren */ }
@@ -583,7 +631,7 @@
   }
 
   function onDecoded(text) {
-    if (handling) return;
+    if (handling || !scanning) return;
     handling = true;
     stopScanner().then(() => handleEan(text)).finally(() => { handling = false; });
   }
@@ -748,7 +796,7 @@
     // Reset
     $("#btn-reset").addEventListener("click", () => {
       if (!confirm("Wirklich ALLE Daten löschen? Vault, Bewertungen, Notizen und Koffein-Verlauf gehen unwiderruflich verloren.")) return;
-      try { localStorage.removeItem(LS_KEY); localStorage.removeItem(LS_IMG_KEY); MonsterDB.clearMappings(); } catch (e) { /* ignorieren */ }
+      try { localStorage.removeItem(LS_KEY); localStorage.removeItem(LS_IMG_KEY); localStorage.removeItem("monsterTracker.collectionBackup.v1"); MonsterDB.clearMappings(); } catch (e) { /* ignorieren */ }
       state = { cans: {}, log: [], custom: {} };
       detailEan = null;
       $$(".modal").forEach(m => m.classList.add("hidden"));
@@ -778,17 +826,18 @@
         state.custom[ean] = Object.assign({}, product, local, { identificationVersion: 2 });
         for (const entry of state.log.filter(entry => entry.ean === ean)) {
           entry.name = "Monster Ultra White";
-          if (entry.mg === 160) entry.mg = local.mg;
         }
         repaired = true;
       }
     }
+    if (consolidateCollection()) repaired = true;
     if (repaired) save();
     try { localStorage.removeItem(LS_IMG_KEY); } catch (e) { /* Browser-Speicher gesperrt */ }
     bindEvents();
     renderHeader();
     showView("scan");
     const updateCatalog = () => {
+      if (consolidateCollection()) save();
       const status = $("#catalog-sync-status");
       if (status) status.textContent = window.MonsterOnlineCatalog.status;
       if (!MonsterDB.CATALOG.some(p => p.line === catalogLine)) catalogLine = "Alle";
@@ -798,7 +847,7 @@
     window.addEventListener("monster:catalog", updateCatalog);
     window.MonsterOnlineCatalog?.start();
     window.addEventListener("storage",event=>{
-      if(event.key===LS_KEY){state=loadState();renderAll();window.dispatchEvent(new CustomEvent("monster:collection"));}
+      if(event.key===LS_KEY){state=loadState();if(consolidateCollection())save();renderAll();window.dispatchEvent(new CustomEvent("monster:collection"));}
     });
   });
 })();
