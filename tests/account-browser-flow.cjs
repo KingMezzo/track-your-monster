@@ -5,8 +5,8 @@ module.exports = async function installAccountFlow({socket,cdp,evaluate,until,cl
   const password='Testing-password-2026';
   const other={id:'ccccccccccccccc',displayName:'Alex & <Freund>',avatar:'star',favoriteCatalogId:'original'};
   let publication={revision:0,source:'',shared:false,shareReviews:false,entries:[],publishedAt:''};
-  let relation='incoming', ownName='', ownAvatar='can';
-  const socialState=()=>({self:{id,displayName:ownName||username,avatar:ownAvatar,favoriteCatalogId:''},code:'ABCDEFGHIJKLMNOP',publication,
+  let relation='incoming', ownName='', ownAvatar='can', ownFavorite='';
+  const socialState=()=>({self:{id,displayName:ownName||username,avatar:ownAvatar,favoriteCatalogId:ownFavorite},code:'ABCDEFGHIJKLMNOP',publication,
     friends:relation==='accepted'?[{...other,shared:true,publishedAt:'2026-12-13T10:00:00Z'}]:[],incoming:relation==='incoming'?[other]:[],outgoing:relation==='outgoing'?[other]:[],blocks:relation==='blocked'?[other]:[]});
   socket.addEventListener('message',async event=>{
     const message=JSON.parse(event.data);
@@ -30,7 +30,7 @@ module.exports = async function installAccountFlow({socket,cdp,evaluate,until,cl
       if(request.method==='GET')data=socialState();
       else if(body.action==='lookup')data={person:other,relationship:relation==='accepted'?'accepted':relation==='none'?'none':'pending',direction:relation};
       else if(body.action==='view')data={person:other,publication:{shared:true,shareReviews:true,publishedAt:'2026-12-13T10:00:00Z',entries:[{key:'catalog:original',catalogId:'original',name:'Original',rating:5,tags:['Fruchtig']}]}};
-      else if(body.action==='profile'){ownName=body.displayName;ownAvatar=body.avatar;data={saved:true};}
+      else if(body.action==='profile'){ownName=body.displayName;ownAvatar=body.avatar;ownFavorite=body.favoriteCatalogId;data={saved:true};}
       else if(body.action==='publish'){publication={...body,shared:true,revision:body.revision+1,publishedAt:'2026-12-13T10:00:00Z'};data={publication};}
       else if(body.action==='revoke'){publication={revision:publication.revision+1,source:'',shared:false,shareReviews:false,entries:[],publishedAt:''};data={publication};}
       else{relation=({accept:'accepted',reject:'none',cancel:'none',request:'outgoing',remove:'none',block:'blocked',unblock:'none'})[body.action]||relation;data={saved:true};}

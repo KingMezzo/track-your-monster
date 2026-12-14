@@ -32,11 +32,18 @@ module.exports=async({cdp,evaluate,until,click,input,screenshot,assert,calls})=>
   await screenshot('friend-collection');
   await action('compare');assert.match(await evaluate('document.querySelector("#friends-root").textContent'),/lokale Sammlung/);
   await account();
-  assert.equal(await evaluate('document.querySelector("#account-share-state").textContent'),'Sammlung privat');
+  assert.equal(await evaluate('document.querySelector("#account-share-state").textContent'),'Nur für dich');
   assert.equal(await evaluate('document.querySelector("#friend-avatar")'),null);
-  await input('#friend-name','Mein Profil');await evaluate('document.querySelector("#friend-profile").requestSubmit()');
+  assert.equal(await evaluate('document.querySelector("#friend-profile")'),null,'profile form opens only when editing');
+  assert.equal(await evaluate('document.querySelector("[data-social=rotate]")'),null);
+  await action('edit-profile');
+  await input('#friend-name','Mein Profil');await input('#friend-favorite','ultra-white','change');
+  assert.match(await evaluate('document.querySelector("#profile-picture-preview img").src'),/monster-ultra-white/);
+  await evaluate('document.querySelector("#friend-profile").requestSubmit()');
   await until('document.querySelector("#account-notice")?.textContent.includes("Profil gespeichert")');
   assert.equal(await evaluate('MonsterFriends.state.data.self.displayName'),'Mein Profil');
+  assert.match(await evaluate('document.querySelector(".profile-hero img").src'),/monster-ultra-white/);
+  assert.equal(await evaluate('document.querySelector("#friend-profile")'),null);
   // Give the real app a local collection, including private fields that must never travel.
   await evaluate(`localStorage.setItem('monsterTracker.v1',JSON.stringify({cans:{'catalog:original':{count:17,rating:4,tags:['Fruchtig'],note:'NEVER UPLOAD THIS NOTE',first:1}},log:[{ts:1,mg:160}],custom:{}}))`);
   await cdp('Page.reload');await until('window.MonsterFriends?.state.phase==="ready"');
@@ -51,6 +58,14 @@ module.exports=async({cdp,evaluate,until,click,input,screenshot,assert,calls})=>
   const payload=JSON.stringify(publishes()[0].body);
   assert.ok(!/NEVER UPLOAD|"(?:note|count|log|mg|first|ean)"\s*:/.test(payload),payload);
   assert.equal(publishes()[0].body.entries[0].rating,4);
+  await click('#friend-reviews');
+  assert.equal(await evaluate('document.querySelector("#friend-reviews").checked'),false);
+  assert.match(await evaluate('document.querySelector("#account-social-root [data-social=preview]").textContent'),/Änderungen prüfen/);
+  assert.equal(publishes().length,1,'toggle is a draft until preview confirmation');
+  await action('preview');
+  assert.match(await evaluate('document.querySelector("#account-social-root").textContent'),/ohne Bewertungen und Tags/);
+  await action('profile');await click('#friend-reviews');
+  assert.equal(await evaluate('document.querySelector("#friend-reviews").checked'),true);
   await click('[data-view="vault"]');await click('.can-card');await click('[data-star="5"]');
   await until('MonsterFriends.state.data.publication.entries[0].rating===5');
   const publishedBeforeNote=publishes().length;
