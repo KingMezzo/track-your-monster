@@ -198,6 +198,7 @@
     if (name === "vault") renderVault();
     if (name === "health") renderHealth();
     if (name === "catalog") renderCatalog();
+    window.dispatchEvent(new CustomEvent("monster:view", {detail:{name}}));
   }
 
   /* ---------- Rendering: Header ---------- */

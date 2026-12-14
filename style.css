@@ -337,43 +337,63 @@ textarea.input { width: 100%; resize: vertical; min-height: 100px; line-height: 
 .account-result:empty { display:none; }
 .account-text-button { display:block; min-height:48px; padding:12px 0; border:0; background:none; color:var(--muted); text-align:left; text-decoration:underline; text-underline-offset:4px; }
 .account-text-button:hover { color:var(--text); }
-.account-details { margin:24px 0; }
-.account-details > div { padding:12px 0; border-bottom:1px solid var(--border); }
-.account-details dt { color:var(--muted); font-size:.875rem; }
-.account-details dd { margin:6px 0 0; overflow-wrap:anywhere; }
-#account-display-name { overflow-wrap:anywhere; }
+.account-login-layout { max-width:560px; }
+.settings-account-link, .option-row, .request-link { width:100%; display:flex; align-items:center; justify-content:space-between; gap:16px; padding:20px; background:var(--surface); border:1px solid var(--border); text-align:left; color:var(--text); }
+.settings-account-link { margin-bottom:24px; }
+.settings-account-link > span:first-child, .option-row > span:first-child { display:grid; gap:8px; min-width:0; }
+.settings-account-link .hint, .option-row .hint { margin:0; }
+.settings-account-link:hover, .option-row:hover, .request-link:hover { border-color:var(--neon); }
+.friends-heading { align-items:center; justify-content:space-between; gap:16px; }
+.friends-heading h1 { margin:0; overflow-wrap:anywhere; min-width:0; }
+#friends-heading-actions { flex-shrink:0; }
+.social-options { display:grid; gap:16px; max-width:640px; }
+.social-form-panel { max-width:560px; }
+.social-empty { padding:32px 0; }
+.social-empty .hint { max-width:440px; }
+.request-link { margin-bottom:24px; color:var(--neon); }
+.sharing-state { font-size:1.125rem; font-weight:650; }
+.sharing-state.is-shared { color:var(--neon); }
+.account-advanced { border-top:1px solid var(--border); margin:8px 0 16px; }
+.account-advanced h2 { margin-top:24px; }
+.outgoing-requests { margin-top:24px; border-top:1px solid var(--border); }
 .registration-success { padding:24px; border:2px solid var(--neon); background:var(--bg); margin-bottom:16px; }
 .success-mark { display:grid; place-items:center; width:56px; height:56px; font-size:2rem; background:var(--neon); color:var(--bg); border-radius:50%; margin-bottom:16px; }
 .account-result.is-error { padding:16px; border:1px solid var(--danger); color:var(--danger); font-size:1rem; }
-#friends-root { margin-bottom:24px; }
-#friends-root h2, #friends-root h3, .friend-row strong { overflow-wrap:anywhere; }
-.social-heading, .social-toolbar, .friend-actions { display:flex; flex-wrap:wrap; gap:12px; align-items:center; }
-.social-heading { justify-content:space-between; margin-bottom:16px; }
+#friends-root, #account-social-root { margin-bottom:24px; }
+#friends-root h2, #friends-root h3, #account-social-root h2, .friend-row strong { overflow-wrap:anywhere; }
+.social-toolbar, .friend-actions { display:flex; flex-wrap:wrap; gap:12px; align-items:center; }
 .social-toolbar { margin:16px 0 24px; }
 .social-notice { padding:16px; border:1px solid var(--neon); color:var(--text); overflow-wrap:anywhere; }
 .friend-list { display:grid; gap:8px; }
-.friend-row { display:flex; flex-wrap:wrap; gap:16px; align-items:center; padding:16px 0; border-bottom:1px solid var(--border); }
-.friend-row > div:first-of-type { flex:1; min-width:140px; }
-.friend-row .hint { margin-bottom:0; }
-.friend-avatar { display:grid; place-items:center; width:48px; height:48px; flex-shrink:0; border:1px solid var(--border); color:var(--neon); font-size:1.75rem; }
+.friend-row { display:flex; flex-wrap:wrap; justify-content:space-between; gap:16px; align-items:center; padding:16px 0; border-bottom:1px solid var(--border); }
+.friend-open { width:100%; padding:20px; text-align:left; background:var(--surface); border:1px solid var(--border); color:var(--text); flex-wrap:nowrap; }
+.friend-open:hover { border-color:var(--neon); }
+.friend-info { display:grid; gap:8px; min-width:0; }
+.friend-row .hint { margin:0; }
+.row-arrow { color:var(--muted); font-size:1.3rem; }
+.contact-menu { position:relative; }
+.contact-menu summary { list-style:none; padding:12px; border:1px solid var(--border); text-align:center; }
+.contact-menu summary::-webkit-details-marker { display:none; }
+.contact-menu[open] > .account-text-button { position:relative; background:var(--surface); padding:12px; min-width:150px; }
+.friend-collection-header { display:flex; justify-content:space-between; flex-wrap:wrap; gap:16px; align-items:start; }
+.friend-collection-header p { margin-bottom:8px; }
 .friend-code { font-family:monospace; font-size:1.2rem; letter-spacing:.08em; overflow-wrap:anywhere; user-select:all; }
-.friend-preview { margin-top:24px; padding-top:24px; border-top:1px solid var(--border); }
 .shared-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(170px,1fr)); gap:16px; margin:24px 0; }
 .shared-card { min-width:0; border:1px solid var(--border); padding:16px; background:var(--surface); }
 .shared-card img { height:130px; width:100%; object-fit:contain; }
 .shared-card p, .shared-card h3 { overflow-wrap:anywhere; }
-.custom-can { height:130px; display:grid; place-items:center; font-size:4rem; color:var(--muted); }
+.custom-product-label { height:130px; display:grid; place-items:center; color:var(--muted); }
+.comparison-heading { margin-top:32px; }
 .compare-row { display:grid; grid-template-columns:2fr 1fr 1fr; gap:16px; border-bottom:1px solid var(--border); padding:16px 0; overflow-wrap:anywhere; }
 .share-option { display:flex; gap:12px; align-items:center; margin:24px 0; min-height:48px; }
 .share-option input { width:24px; height:24px; flex-shrink:0; accent-color:var(--neon); }
-#friends-root .input { min-height:48px; }
-#friends-root .panel > .btn { margin:8px 8px 8px 0; }
-#friends-root summary, #account-member > summary { cursor:pointer; padding:16px 0; min-height:48px; }
+#friends-root .input, #account-social-root .input { min-height:48px; }
+#friends-root summary, #account-social-root summary { cursor:pointer; min-height:48px; padding:16px 12px; }
 @media(max-width:600px) {
   .compare-row { grid-template-columns:1fr; gap:8px; }
   .shared-grid { grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; }
   .shared-card { padding:12px; }
-  .friend-actions { width:100%; }
+  .friend-actions { gap:8px; }
 }
 @media (max-width:760px) {
   .account-layout { grid-template-columns:1fr; gap:0; }

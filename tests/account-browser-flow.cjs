@@ -55,8 +55,8 @@ module.exports = async function installAccountFlow({socket,cdp,evaluate,until,cl
     await input('#login-username','TESTUSER');await input('#login-password',password);
     await evaluate('document.querySelector("#account-login").requestSubmit()');
     await until('MonsterAccount.state.phase==="ready"');
-    assert.equal(await evaluate('document.querySelector("#account-display-name").textContent'),'Alex');
-    assert.equal(await evaluate('document.querySelector("#account-share-collection").textContent'),'Deaktiviert');
+    assert.equal(await evaluate('MonsterAccount.state.profile.displayName'),'Alex');
+    assert.equal(await evaluate('document.querySelector("#view-friends #account-member")'),null);
     assert.equal(await evaluate('document.querySelector("#login-password").value'),'');
     const personal='{"private":"unchanged"}';
     await evaluate('localStorage.setItem("monsterTracker.v1",'+JSON.stringify(personal)+')');
@@ -66,7 +66,7 @@ module.exports = async function installAccountFlow({socket,cdp,evaluate,until,cl
     await until('window.MonsterAccount?.state.phase==="ready"');
     assert.ok(calls.some(c=>c.route.endsWith('/auth-refresh')));
     await click('[data-view="friends"]');
-    await click('#account-logout');
+    await click('.header-settings');await click('.settings-account-link');await click('#account-logout');
     assert.equal(await evaluate('localStorage.getItem("monsterTracker.auth.v1")'),null);
     assert.equal(await evaluate('localStorage.getItem("monsterTracker.v1")'),personal);
     await click('#account-show-register');
@@ -90,7 +90,7 @@ module.exports = async function installAccountFlow({socket,cdp,evaluate,until,cl
     await input('#login-password',password);
     await evaluate('document.querySelector("#account-login").requestSubmit()');
     await until('MonsterAccount.state.phase==="ready"');
-    assert.equal(await evaluate('document.querySelector("#account-display-name").textContent'),'new_user');
+    assert.equal(await evaluate('document.querySelector("#account-identity").textContent'),'new_user');
     await until('MonsterFriends.state.phase==="ready"');
     await require('./friends-browser-flow.cjs')({cdp,evaluate,until,click,input,screenshot,assert,calls});
     for(const width of [320,390,768,1440]){
@@ -104,7 +104,7 @@ module.exports = async function installAccountFlow({socket,cdp,evaluate,until,cl
     await until('window.MonsterAccount?.state.phase==="guest" && !!MonsterAccount.state.error');
     await click('[data-view="friends"]');
     assert.equal(await evaluate('localStorage.getItem("monsterTracker.auth.v1")'),null);
-    assert.equal(await evaluate('document.querySelector("#account-display-name").textContent'),'');
+    assert.equal(await evaluate('document.querySelector("#account-identity").textContent'),'');
     await click('#account-show-register');
     for(const width of [320,390]){
       await cdp('Emulation.setDeviceMetricsOverride',{width,height:844,deviceScaleFactor:1,mobile:true});

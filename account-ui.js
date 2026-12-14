@@ -25,23 +25,17 @@
       const waiting=["restoring","signing-in"].includes(s.phase);
       $("account-guest").classList.toggle("hidden",signed);
       $("account-member").classList.toggle("hidden",!signed);
+      $("account-settings-guest").classList.toggle("hidden",signed);
+      $("friends-guest-intro").classList.toggle("hidden",signed);
       $("account-loading").classList.toggle("hidden",!waiting);
       $("account-forms").classList.toggle("hidden",waiting);
       $("account-error").textContent=s.error;
       $("account-error").classList.toggle("hidden",suppressError || !s.error || (!signed && mode==="register"));
       $("account-reconnect").classList.toggle("hidden",s.phase!=="offline");
       $("account-identity").textContent=s.member?.username || "";
-      $("account-display-name").textContent=s.profile?.displayName || s.member?.username || "";
-      $("account-profile-name").textContent=s.phase==="loading" ? "Wird geladen …" : s.phase==="unavailable" ? "Nicht verfügbar" : s.profile?.displayName || "Noch kein Anzeigename";
-      const favorite=window.MonsterDB.byId(s.profile?.favoriteCatalogId);
-      $("account-favorite").textContent=s.phase==="loading" ? "Wird geladen …" : s.phase==="unavailable" ? "Nicht verfügbar" : favorite ? favorite.sub : s.profile?.favoriteCatalogId ? "Sorte derzeit nicht im Katalog" : "Keine Lieblingssorte gewählt";
-      $("account-profile-status").textContent=s.phase==="loading" ? "Profil wird geladen …" :
-        s.phase==="unavailable" ? "Profil gerade nicht verfügbar." :
-        s.profile ? "" : "Dein Profil ist noch nicht eingerichtet.";
-      const prefs=s.preferences;
-      $("account-share-collection").textContent=prefs ? (prefs.shareCollection ? "Aktiviert" : "Deaktiviert") : "Nicht verfügbar";
-      $("account-share-reviews").textContent=prefs ? (prefs.shareCollection && prefs.shareReviews ? "Aktiviert" : "Deaktiviert") : "Nicht verfügbar";
-      $("account-preferences-status").textContent=s.phase==="loading" ? "Freigaben werden geladen …" : !prefs ? "Deine Freigaben konnten noch nicht geladen werden." : "";
+      $("account-settings-error").textContent=s.error;
+      $("account-settings-error").classList.toggle("hidden",!s.error);
+      $("account-refresh").classList.toggle("hidden",s.phase!=="unavailable");
       $("account-refresh").disabled=s.phase==="loading";
       $("account-member").setAttribute("aria-busy",String(s.phase==="loading"));
     }
@@ -57,7 +51,7 @@
       $("login-password").value="";
       const ok=await account.signIn(username,password);
       if(ticket!==action)return;
-      if(ok)$("account-display-name").focus();
+      if(ok)$("friends-title").focus();
       else $("login-password").focus();
     });
     $("account-register").addEventListener("submit",async e=>{
@@ -87,6 +81,7 @@
     $("account-logout").addEventListener("click",()=>{
       ++action;account.signOut();switchMode("login",false);
       $("login-username").value="";$("register-username").value="";
+      document.querySelector('[data-view="friends"]').click();
       $("login-username").focus();
     });
     $("account-refresh").addEventListener("click",()=>account.refresh());
