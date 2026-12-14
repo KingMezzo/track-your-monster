@@ -114,10 +114,11 @@
     </section>
 
     <section id="view-friends" class="view hidden" aria-labelledby="friends-title">
-      <div class="page-heading"><div><p class="eyebrow">DEIN FREUNDESKREIS</p><h1 id="friends-title">DEINE LEUTE<span class="text-neon">.</span></h1><p class="intro-description">Ein Konto für deinen Freundeskreis. Deine persönliche Sammlung bleibt auf diesem Gerät.</p></div></div>
+      <div class="page-heading friends-heading"><h1 id="friends-title" tabindex="-1">Freunde</h1><div id="friends-heading-actions"></div></div>
+      <p id="friends-guest-intro" class="intro-description">Melde dich an, um Freunde hinzuzufügen und Sammlungen zu teilen.</p>
       <p id="account-error" class="account-message hidden" role="alert"></p>
       <button id="account-reconnect" class="btn btn-ghost hidden" type="button">Verbindung erneut prüfen</button>
-      <div id="account-guest" class="account-layout">
+      <div id="account-guest" class="account-login-layout">
         <div class="panel account-panel">
           <p id="account-loading" class="hint hidden" role="status">Anmeldung wird geprüft …</p>
           <div id="account-forms">
@@ -154,23 +155,26 @@
           </div>
           <p id="account-result" class="hint account-result" role="status" aria-live="polite"></p>
         </div>
-        <aside class="panel account-aside"><p class="eyebrow">DEINE SAMMLUNG BLEIBT DEINE</p><h2>Du entscheidest, was du teilst.</h2><p class="hint">Ein Konto veröffentlicht noch keine Sammlung. Notizen und dein persönlicher Verlauf bleiben auf deinem Gerät.</p></aside>
       </div>
       <div id="friends-root" class="hidden"></div>
-      <details id="account-member" class="hidden" aria-busy="false"><summary>Konto und Anmeldung</summary><div class="account-layout">
-        <div class="panel account-panel">
-          <p class="eyebrow">DEIN KONTO</p><h2 id="account-display-name" tabindex="-1"></h2><p class="hint">Angemeldet als <span id="account-identity"></span></p>
-          <p id="account-profile-status" class="hint" role="status"></p>
-          <dl class="account-details"><div><dt>Anzeigename</dt><dd id="account-profile-name"></dd></div><div><dt>Lieblingssorte</dt><dd id="account-favorite"></dd></div></dl>
-          <button id="account-refresh" class="btn btn-neon w-full" type="button">Kontodaten aktualisieren</button>
-          <button id="account-logout" class="account-text-button" type="button">Abmelden</button>
-        </div>
-        <div class="panel account-aside"><p class="eyebrow">DEINE FREIGABEN</p><h2>Dein aktueller Stand.</h2><p id="account-preferences-status" class="hint" role="status"></p><dl class="account-details"><div><dt>Sortenliste teilen</dt><dd id="account-share-collection"></dd></div><div><dt>Bewertungen und Tags teilen</dt><dd id="account-share-reviews"></dd></div></dl><p class="hint">Für alle bestätigten Freunde gleich. Du verwaltest sie unter „Mein Profil &amp; Freigaben“.</p></div>
-      </div></details>
+    </section>
+
+    <section id="view-account" class="view hidden" aria-labelledby="account-title">
+      <button class="account-text-button" type="button" data-goto="settings">← Einstellungen</button>
+      <div class="page-heading"><h1 id="account-title" tabindex="-1">Konto &amp; Freigaben</h1></div>
+      <div id="account-settings-guest" class="panel"><p>Melde dich an, um dein Profil und deine Freigaben zu verwalten.</p><button class="btn btn-neon" type="button" data-goto="friends">Zur Anmeldung</button></div>
+      <div id="account-member" class="hidden" aria-busy="false">
+        <p class="hint">Angemeldet als <span id="account-identity"></span></p>
+        <p id="account-settings-error" class="account-message hidden" role="alert"></p>
+        <button id="account-refresh" class="btn btn-ghost hidden" type="button">Verbindung erneut prüfen</button>
+        <div id="account-social-root"></div>
+        <button id="account-logout" class="account-text-button" type="button">Abmelden</button>
+      </div>
     </section>
 
     <section id="view-settings" class="view hidden" aria-labelledby="settings-title">
       <div class="page-heading"><div><p class="eyebrow">ALLES AN SEINEM PLATZ</p><h1 id="settings-title">EINSTELLUNGEN<span class="text-neon">.</span></h1></div></div>
+      <button class="settings-account-link" type="button" data-goto="account"><span><strong>Konto &amp; Freigaben</strong><span class="hint">Profil, Sammlungsfreigabe und Anmeldung</span></span><span aria-hidden="true">→</span></button>
       <div class="panel"><h2>Dein Dosenregal. Als App.</h2><p id="install-help" class="hint">Installiere die App über das Menü deines Browsers.</p><button id="btn-install" class="btn btn-neon mt-4 hidden" type="button">App installieren</button><p id="catalog-sync-status" class="hint" role="status">Gespeicherter Katalog</p><p id="offline-help" class="hint">Nach dem ersten Laden sind Sammlung, Sortenbilder und Scanner auch offline verfügbar. Für die Suche nach neuen Barcodes braucht die App Internet.</p></div>
       <div class="settings-layout"><div class="panel"><h2>Bleibt bei dir.</h2><p class="hint">Sammlung, Bewertungen, Notizen und dein persönlicher Verlauf bleiben in diesem Browser. Dein optionales Konto ist für die Onlinefunktionen da.</p><h3 class="section-label">Produktbilder &amp; Barcodes</h3><p class="hint">Die Dosenbilder stammen aus dem lokalen Bilderordner. OpenFoodFacts ergänzt Produktnamen und Nährwerte für unbekannte Barcodes. Du kannst die Sorte bei jedem Eintrag selbst korrigieren.</p></div><div class="panel"><h2>Neu anfangen.</h2><p class="hint">Löscht die gesamte Sammlung, Bewertungen, Notizen, den Koffeinverlauf und deine gespeicherten Barcode-Zuordnungen.</p><button id="btn-reset" class="btn btn-danger mt-4" type="button">Alle Daten zurücksetzen</button></div></div>
     </section>

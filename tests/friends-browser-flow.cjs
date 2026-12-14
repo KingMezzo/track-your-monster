@@ -1,64 +1,91 @@
 /* UI flow with intercepted API responses. Real authorization is tested separately in PocketBase. */
 module.exports=async({cdp,evaluate,until,click,input,screenshot,assert,calls})=>{
-  const action=async(name)=>{await until('!document.querySelector("#friends-root").matches("[aria-busy=true]")');await click('[data-social="'+name+'"]');};
-  await action('requests');await action('accept');
-  await until('document.querySelector("#social-notice")?.textContent.includes("bestätigt")');
-  await action('home');
+  const active='.view:not(.hidden)';
+  async function action(name){
+    await until('!document.querySelector('+JSON.stringify(active+' [aria-busy=true]')+')');
+    const selector=active+' [data-social="'+name+'"]';
+    assert.equal(await evaluate('!!document.querySelector('+JSON.stringify(selector)+')?.getClientRects().length'),true,'visible action '+name);
+    await click(selector);
+  }
+  const home=()=>click('[data-view="friends"]');
+  async function account(){await click('.header-settings');await click('.settings-account-link');await until('!document.querySelector("#view-account").classList.contains("hidden")');}
+  async function layouts(label){for(const width of [320,390,768,1440]){
+    await cdp('Emulation.setDeviceMetricsOverride',{width,height:900,deviceScaleFactor:1,mobile:width<760});
+    assert.equal(await evaluate('document.documentElement.scrollWidth<=innerWidth'),true,label+' overflow at '+width);
+  }}
+  assert.equal(await evaluate('document.querySelector("#friends-title").textContent'),'Freunde');
+  assert.equal(await evaluate('document.querySelectorAll("#view-friends h1").length'),1);
+  assert.equal(await evaluate('document.querySelector("#friends-root [data-social=profile]")'),null);
+  assert.equal(await evaluate('document.querySelector("#friends-root [data-social=refresh]")'),null);
+  await screenshot('friends-request-summary');
+  await action('requests');
+  assert.equal(await evaluate('!!document.querySelector("#friends-root .contact-menu[open]")'),false);
+  await action('accept');await until('document.querySelector("#friends-notice")?.textContent.includes("bestätigt")');
+  await home();
   assert.equal(await evaluate('document.querySelector("#friends-root strong").textContent'),'Alex & <Freund>','names are text, never HTML');
   assert.equal(await evaluate('document.querySelectorAll("#friends-root script").length'),0);
-  await action('open');await until('document.querySelector("#social-heading")?.textContent==="Alex & <Freund>"');
+  assert.equal(await evaluate('document.querySelectorAll(".friend-avatar, #friend-avatar").length'),0);
+  assert.equal(await evaluate('document.querySelector("#friends-root .friend-open button")'),null,'whole row is one button');
+  await layouts('friends');
+  await cdp('Emulation.setDeviceMetricsOverride',{width:390,height:844,deviceScaleFactor:1,mobile:true});await screenshot('friends-home-mobile');
+  await action('open');await until('document.querySelector("#friends-title")?.textContent==="Alex & <Freund>"');
   await screenshot('friend-collection');
   await action('compare');assert.match(await evaluate('document.querySelector("#friends-root").textContent'),/lokale Sammlung/);
-  await action('home');await action('profile');
-  await input('#friend-name','Mein Profil');await input('#friend-avatar','leaf','change');
-  await evaluate('document.querySelector("#friend-profile").requestSubmit()');
-  await until('document.querySelector("#social-notice")?.textContent.includes("Profil gespeichert")');
+  await account();
+  assert.equal(await evaluate('document.querySelector("#account-share-state").textContent'),'Sammlung privat');
+  assert.equal(await evaluate('document.querySelector("#friend-avatar")'),null);
+  await input('#friend-name','Mein Profil');await evaluate('document.querySelector("#friend-profile").requestSubmit()');
+  await until('document.querySelector("#account-notice")?.textContent.includes("Profil gespeichert")');
   assert.equal(await evaluate('MonsterFriends.state.data.self.displayName'),'Mein Profil');
   // Give the real app a local collection, including private fields that must never travel.
   await evaluate(`localStorage.setItem('monsterTracker.v1',JSON.stringify({cans:{'catalog:original':{count:17,rating:4,tags:['Fruchtig'],note:'NEVER UPLOAD THIS NOTE',first:1}},log:[{ts:1,mg:160}],custom:{}}))`);
   await cdp('Page.reload');await until('window.MonsterFriends?.state.phase==="ready"');
-  await click('[data-view="friends"]');await action('profile');
+  await account();
   const publishes=()=>calls.filter(c=>c.route==='/api/tym/friends' && c.body.action==='publish');
   assert.equal(publishes().length,0,'no publication without explicit consent');
-  await action('preview');assert.match(await evaluate('document.querySelector("#friends-root").textContent'),/1 Sorten von diesem Gerät/);
+  await action('preview');assert.match(await evaluate('document.querySelector("#account-social-root").textContent'),/1 Sorte mit Bewertungen/);
+  await layouts('preview');
   await action('publish');await until('MonsterFriends.state.data.publication.shared');
   assert.equal(publishes().length,1);
+  assert.equal(await evaluate('document.querySelector("#account-share-state").textContent'),'Mit Freunden geteilt');
   const payload=JSON.stringify(publishes()[0].body);
   assert.ok(!/NEVER UPLOAD|"(?:note|count|log|mg|first|ean)"\s*:/.test(payload),payload);
   assert.equal(publishes()[0].body.entries[0].rating,4);
-  // A local rating change automatically updates the permitted copy after consent.
   await click('[data-view="vault"]');await click('.can-card');await click('[data-star="5"]');
   await until('MonsterFriends.state.data.publication.entries[0].rating===5');
   const publishedBeforeNote=publishes().length;
-  await input('#detail-note','STILL PRIVATE');
-  await evaluate('new Promise(resolve=>setTimeout(resolve,1300))');
+  await input('#detail-note','STILL PRIVATE');await evaluate('new Promise(resolve=>setTimeout(resolve,1300))');
   assert.equal(publishes().length,publishedBeforeNote,'note changes never trigger a publication');
-  await click('[data-close="modal-detail"]');await click('[data-view="friends"]');await action('home');
-  await action('open');await until('document.querySelector("#social-heading")?.textContent==="Alex & <Freund>"');await action('compare');
+  await click('[data-close="modal-detail"]');await home();
+  await action('open');await until('document.querySelector("#friends-title")?.textContent==="Alex & <Freund>"');await action('compare');
   assert.match(await evaluate('document.querySelector("#friends-root").textContent'),/Gemeinsame Sorten/);
-  await screenshot('friend-comparison');
-  for(const width of [320,390,768,1440]){
-    await cdp('Emulation.setDeviceMetricsOverride',{width,height:900,deviceScaleFactor:1,mobile:width<760});
-    assert.equal(await evaluate('document.documentElement.scrollWidth<=innerWidth'),true,'comparison overflow at '+width);
-  }
-  await action('home');await action('profile');
-  await cdp('Emulation.setDeviceMetricsOverride',{width:390,height:844,deviceScaleFactor:1,mobile:true});await screenshot('friend-profile-mobile');
-  for(const width of [320,390,768,1440]){
-    await cdp('Emulation.setDeviceMetricsOverride',{width,height:900,deviceScaleFactor:1,mobile:width<760});
-    assert.equal(await evaluate('document.documentElement.scrollWidth<=innerWidth'),true,'profile overflow at '+width);
-  }
+  await screenshot('friend-comparison');await layouts('comparison');
+  await account();await layouts('account');
+  await cdp('Emulation.setDeviceMetricsOverride',{width:390,height:844,deviceScaleFactor:1,mobile:true});await screenshot('account-sharing-mobile');
   await evaluate('window.confirm=()=>true');await action('revoke');await until('!MonsterFriends.state.data.publication.shared');
   assert.equal(await evaluate('MonsterFriends.state.data.publication.entries.length'),0);
-  await action('home');await action('open');await until('document.querySelector("#social-heading")?.textContent==="Alex & <Freund>"');await action('block');
-  await until('MonsterFriends.state.data.blocks.length===1');await action('profile');await action('unblock');await until('MonsterFriends.state.data.blocks.length===0');
-  await action('home');await action('add');await input('#friend-code','QRST UVWX YZAB CDEF');
+  await home();await action('open');await until('document.querySelector("#friends-title")?.textContent==="Alex & <Freund>"');
+  await click('#friends-root .contact-menu summary');await action('block');await until('MonsterFriends.state.data.blocks.length===1');
+  await account();await click('.account-advanced summary');await action('unblock');await until('MonsterFriends.state.data.blocks.length===0');
+  await home();await action('add');await layouts('add');await screenshot('friends-add-mobile');
+  assert.equal(await evaluate('document.querySelector("#friend-code")'),null,'choose one add method first');
+  await action('share-code');await screenshot('friends-share-code-mobile');
+  assert.equal(await evaluate('document.querySelector("#friends-root .friend-code").textContent'),'ABCD EFGH IJKL MNOP');
+  await action('back');await action('code-entry');await input('#friend-code','QRST UVWX YZAB CDEF');
   await evaluate('document.querySelector("#friend-search").requestSubmit()');await until('!!document.querySelector("[data-social=request]")');
-  const requestsBefore=calls.filter(c=>c.body.action==='request').length;
-  assert.equal(requestsBefore,0,'lookup never sends a request');
-  await action('request');await until('MonsterFriends.state.data.outgoing.length===1');await action('cancel');await until('MonsterFriends.state.data.outgoing.length===0');
-  // A second device/source does not overwrite the published collection at login.
+  assert.equal(await evaluate('document.querySelector("#friend-search")'),null,'result replaces search form');
+  assert.equal(calls.filter(c=>c.body.action==='request').length,0,'lookup never sends a request');
+  await action('request');await until('MonsterFriends.state.data.outgoing.length===1');
+  assert.equal(await evaluate('document.querySelector(".outgoing-requests").open'),false,'sent requests collapsed');
+  await click('.outgoing-requests summary');await action('cancel');await until('MonsterFriends.state.data.outgoing.length===0');
   await evaluate(`localStorage.removeItem('monsterTracker.publishConsent.v1');localStorage.setItem('monsterTracker.publishDevice.v1','bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb')`);
   await cdp('Page.reload');await until('window.MonsterFriends?.state.phase==="ready"');
   assert.equal(publishes().length,publishedBeforeNote,'no hidden re-publication after revocation or source change');
-  console.log('PASS: Friends UI requests, profiles, explicit publication, automatic rating updates, private notes, comparison, revocation, blocking, code search and mobile layouts.');
+  const requestsBeforeLink=calls.filter(c=>c.body.action==='request').length;
+  await evaluate('location.hash="friend=QRSTUVWXYZABCDEF"');await cdp('Page.reload');
+  await until('window.MonsterFriends?.state.phase==="ready" && !!document.querySelector("#friend-code")');
+  assert.equal(await evaluate('document.querySelector("#friend-code").value'),'QRSTUVWXYZABCDEF');
+  assert.equal(await evaluate('location.hash'),'');
+  assert.equal(calls.filter(c=>c.body.action==='request').length,requestsBeforeLink,'friend link requires an explicit search and request');
+  console.log('PASS: Simplified friends list, settings-only account/sharing, no avatars, requests, code modes, automatic sharing, comparison, revocation, blocking and mobile layouts.');
 };
