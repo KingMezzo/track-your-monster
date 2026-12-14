@@ -284,9 +284,16 @@
         ++detailRequest;activeOwner="";lastData=null;profileDraft=null;restorePending=false;navigation.clearPrivate();
       }
     });
+    window.addEventListener("monster:history",()=>{
+      ++detailRequest;restorePending=true;detail=null;detailTarget="";found=null;view="home";accountView="profile";
+      error=notice="";shareDraft=null;
+      if(api.state.phase==="ready")restoreLocation();
+      else if(["friends","account"].includes(navigation.page))navigation.restoreScroll();
+      render(true);
+    });
     // Links fill a search field only. Sending a request always needs a click.
     if (location.hash.startsWith("#friend=")) {
-      const code = location.hash.slice(8); history.replaceState(null,"",location.pathname + location.search);
+      const code = location.hash.slice(8); history.replaceState(history.state,"",location.pathname + location.search);
       if (/^[A-Za-z0-9]{16}$/.test(code)) {
         linkedCode = code.toUpperCase(); document.querySelector('[data-view="friends"]').click();
         if (api.state.phase === "ready") { pendingCode = linkedCode; linkedCode = ""; go("code-entry"); }

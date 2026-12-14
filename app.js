@@ -838,6 +838,12 @@
     bindEvents();
     renderHeader();
     showView(MonsterNavigation.initial.page,true);
+    window.addEventListener("monster:history",()=>{
+      $$(".modal").forEach(m=>m.classList.add("hidden"));detailEan=null;
+      stopScanner();
+      showView(MonsterNavigation.initial.page,true);
+      if(!["friends","account"].includes(MonsterNavigation.initial.page))MonsterNavigation.restoreScroll();
+    });
     if(!["friends","account"].includes(MonsterNavigation.initial.page))MonsterNavigation.restoreScroll();
     const updateCatalog = () => {
       if (consolidateCollection()) save();

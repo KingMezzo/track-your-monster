@@ -41,6 +41,9 @@ module.exports=async({cdp,evaluate,until,click,input,screenshot,assert,calls,pee
   assert.equal(await evaluate('document.querySelector("#friend-profile")'),null,'profile form opens only when editing');
   assert.equal(await evaluate('document.querySelector("[data-social=rotate]")'),null);
   await action('edit-profile');
+  await evaluate('history.back()');await until('!document.querySelector("#friend-profile") && !MonsterNavigation.restoring');
+  assert.equal(await evaluate('document.querySelector("#view-account").classList.contains("hidden")'),false);
+  await evaluate('history.forward()');await until('!!document.querySelector("#friend-profile") && !MonsterNavigation.restoring');
   await input('#friend-name','Mein Profil');await input('#friend-favorite','ultra-white','change');
   assert.match(await evaluate('document.querySelector("#profile-picture-preview img").src'),/monster-ultra-white/);
   await evaluate('document.activeElement?.blur();MonsterFriends.load()');
@@ -91,6 +94,8 @@ module.exports=async({cdp,evaluate,until,click,input,screenshot,assert,calls,pee
   await click('[data-close="modal-detail"]');await home();
   await action('open');await until('document.querySelector("#friends-title")?.textContent==="Alex & <Freund>"');await action('compare');
   assert.equal(await evaluate('document.querySelector("#vending-title").textContent'),'Gemeinsam');
+  await evaluate('history.back()');await until('document.querySelector("#friends-title").textContent==="Alex & <Freund>" && !!document.querySelector("#friends-root [data-social=compare]") && !MonsterNavigation.restoring');
+  await evaluate('history.forward()');await until('!!document.querySelector("#vending-title") && !MonsterNavigation.restoring');
   assert.equal(await evaluate('document.querySelectorAll(".vending-slot article").length'),0);
   assert.equal(await evaluate('document.querySelectorAll(".vending-slot:not(.vending-vacant)").length'),1);
   assert.equal(await evaluate('document.querySelectorAll(".comparison-person-me .comparison-can").length'),2);
