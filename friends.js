@@ -13,6 +13,7 @@
   const consentKey=()=>base+":"+owner;
   function remember(value){consent[consentKey()]=value;try{localStorage.setItem("monsterTracker.publishConsent.v1",JSON.stringify(consent));}catch(_){}}
   function message(e){
+    if(e.status===409)return "Freigabe geändert. Einstellungen erneut aktualisieren.";
     if(e.publicMessage)return e.publicMessage;
     if(e.kind==="network")return "Keine Verbindung. Die Freundesdaten konnten nicht bestätigt werden. Versuche es erneut.";
     if(e.status===404)return "Die Freundesfunktion ist auf dem Server noch nicht eingerichtet.";
@@ -65,7 +66,7 @@
       const result=await account.social({action:"publish",source,revision:p.revision,shareReviews:p.shareReviews,entries});
       if(ticket!==epoch)return;
       state.data.publication=result.publication;state.sync="Freigabe aktuell";emit();schedule();
-    }catch(e){if(ticket===epoch){if(e.status===409)remember(false);state.sync=e.status===409?"Freigabestand geändert. Bitte die Vorschau erneut bestätigen.":"Änderungen noch nicht geteilt. Bei der nächsten Verbindung erneut versuchen.";emit();}}
+    }catch(e){if(ticket===epoch){if(e.status===409)remember(false);state.sync=e.status===409?"Freigabestand geändert. Einstellungen erneut aktualisieren.":"Änderungen noch nicht geteilt. Bei der nächsten Verbindung erneut versuchen.";emit();}}
     finally{if(ticket===epoch)busy=false;}
   }
   function accountChanged(){
