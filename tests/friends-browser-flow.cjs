@@ -30,6 +30,8 @@ module.exports=async({cdp,evaluate,until,click,input,screenshot,assert,calls,pee
   await layouts('friends');
   await cdp('Emulation.setDeviceMetricsOverride',{width:390,height:844,deviceScaleFactor:1,mobile:true});await screenshot('friends-home-mobile');
   await action('open');await until('document.querySelector("#friends-title")?.textContent==="Alex & <Freund>"');
+  assert.equal(await evaluate('document.querySelector("#friends-root [data-social=compare]").classList.contains("btn-neon")'),true,'comparison is the primary action');
+  assert.equal(await evaluate('document.querySelector("#friends-root [data-social=compare]").textContent'),'Sammlungen vergleichen');
   await screenshot('friend-collection');
   await action('compare');assert.match(await evaluate('document.querySelector(".vending-empty").textContent'),/Noch keine gemeinsamen Sorten/);
   assert.equal(await evaluate('document.querySelectorAll(".comparison-person-them .comparison-can").length'),3,'empty own collection still shows peer varieties');
@@ -88,6 +90,9 @@ module.exports=async({cdp,evaluate,until,click,input,screenshot,assert,calls,pee
   assert.equal(await evaluate('document.querySelectorAll(".comparison-person-them .comparison-can").length'),2);
   assert.equal(await evaluate('document.querySelector(".comparison-visual img").getAttribute("src")'),'monster_pictures/monster-original.webp');
   assert.match(await evaluate('document.querySelector(".vending-slot .compare-score-me").textContent'),/5/);
+  assert.equal(await evaluate('document.querySelector(".vending-slot .compare-score-me .compare-score-owner").textContent'),'Du');
+  assert.match(await evaluate('document.querySelector(".comparison-person-me").textContent'),/Unbewertet/);
+  assert.equal(await evaluate('[...document.querySelectorAll(".compare-score")].some(el=>el.textContent.includes("—"))'),false);
   assert.equal(await evaluate('document.querySelector(".comparison-owners .owner-them").textContent'),'Alex & <Freund>');
   await evaluate('Promise.all([...document.querySelectorAll(".comparison-visual img")].map(img=>{img.loading="eager";return img.decode()}))');
   await cdp('Emulation.setDeviceMetricsOverride',{width:1440,height:1080,deviceScaleFactor:1,mobile:false});await screenshot('friend-comparison');await layouts('comparison');
