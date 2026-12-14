@@ -8,7 +8,7 @@ module.exports = async function installAccountFlow({socket,cdp,evaluate,until,cl
   let publication={revision:0,source:'',shared:false,shareReviews:false,entries:[],publishedAt:''};
   let relation='incoming', ownName='', ownAvatar='can', ownFavorite='';
   const socialState=()=>({self:{id,displayName:ownName||username,avatar:ownAvatar,favoriteCatalogId:ownFavorite},code:'ABCDEFGHIJKLMNOP',publication,
-    friends:relation==='accepted'?[{...other,shared:true,publishedAt:'2026-12-13T10:00:00Z'}]:[],incoming:relation==='incoming'?[other]:[],outgoing:relation==='outgoing'?[other]:[],blocks:relation==='blocked'?[other]:[]});
+    friends:relation==='accepted' && peerSettings.available!==false?[{...other,shared:true,publishedAt:'2026-12-13T10:00:00Z'}]:[],incoming:relation==='incoming'?[other]:[],outgoing:relation==='outgoing'?[other]:[],blocks:relation==='blocked'?[other]:[]});
   socket.addEventListener('message',async event=>{
     const message=JSON.parse(event.data);
     if(message.method!=='Fetch.requestPaused')return;

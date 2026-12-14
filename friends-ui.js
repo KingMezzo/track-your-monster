@@ -6,6 +6,8 @@
     const accountRoot = document.getElementById("account-social-root");
     const title = document.getElementById("friends-title");
     const headingActions = document.getElementById("friends-heading-actions");
+    const navigation = window.MonsterNavigation;
+    let restorePending = true, lastData = null, detailRequest = 0, activeOwner = "", profileDraft = null, detailTarget = "";
     let view = "home", accountView = "profile", detail = null, found = null, shareDraft = null;
     let busy = false, notice = "", error = "", pendingCode = "", linkedCode = "", generation = 0, messageArea = "friends";
     const esc = x => String(x ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -78,8 +80,8 @@
       return `<div class="profile-picture" ${editor ? 'id="profile-picture-preview"' : ""}>${product ? `<img src="${esc(window.MonsterDB.localImage(product))}" alt="Lieblingsmonster: ${esc(product.sub)}">` : `<span class="profile-initial" aria-label="Noch keine Lieblingssorte">${esc(Array.from(name || "?")[0].toUpperCase())}</span>`}</div>`;
     }
     function profileEditor(d) {
-      const favorite = d.self.favoriteCatalogId;
-      return `${textButton("← Mein Profil", "profile")}<div class="panel profile-editor"><form id="friend-profile">${profileImage(favorite, d.self.displayName, true)}<label class="label" for="friend-name">Anzeigename</label><input class="input w-full" id="friend-name" maxlength="32" value="${esc(d.self.displayName)}"><label class="label mt-3" for="friend-favorite">Dein Lieblingsmonster</label><select id="friend-favorite" class="input w-full"><option value="">Noch keines ausgewählt</option>${favorite && !window.MonsterDB.CATALOG.some(x => x.id === favorite) ? `<option value="${esc(favorite)}" selected>${esc(window.MonsterDB.byId(favorite)?.sub || favorite)}</option>` : ""}${window.MonsterDB.CATALOG.map(x => `<option value="${esc(x.id)}" ${favorite === x.id ? "selected" : ""}>${esc(x.sub)}</option>`).join("")}</select><button class="btn btn-neon w-full mt-4" type="submit">Speichern</button></form></div>`;
+      const favorite = profileDraft?.favoriteCatalogId ?? d.self.favoriteCatalogId;
+      return `${textButton("← Mein Profil", "profile")}<div class="panel profile-editor"><form id="friend-profile">${profileImage(favorite, d.self.displayName, true)}<label class="label" for="friend-name">Anzeigename</label><input class="input w-full" id="friend-name" maxlength="32" value="${esc(profileDraft?.displayName ?? d.self.displayName)}"><label class="label mt-3" for="friend-favorite">Dein Lieblingsmonster</label><select id="friend-favorite" class="input w-full"><option value="">Noch keines ausgewählt</option>${favorite && !window.MonsterDB.CATALOG.some(x => x.id === favorite) ? `<option value="${esc(favorite)}" selected>${esc(window.MonsterDB.byId(favorite)?.sub || favorite)}</option>` : ""}${window.MonsterDB.CATALOG.map(x => `<option value="${esc(x.id)}" ${favorite === x.id ? "selected" : ""}>${esc(x.sub)}</option>`).join("")}</select><button class="btn btn-neon w-full mt-4" type="submit">Speichern</button></form></div>`;
     }
     function visualAccount(d) {
       const p = d.publication, favorite = window.MonsterDB.byId(d.self.favoriteCatalogId);
@@ -104,29 +106,69 @@
       return `${notice && messageArea === area ? `<p id="${area}-notice" role="status" class="social-notice">${esc(notice)}</p>` : ""}${failure ? `<p role="alert" class="account-message">${esc(failure)}</p>` : ""}`;
     }
 
+    function persistLocation() {
+      const owner=api.state.data?.self.id;
+      if(!owner)return;
+      navigation.social(owner,view,detail?.person.id || detailTarget);
+      navigation.account(owner,accountView);
+    }
+    async function reloadDetail(target) {
+      detailTarget=target;
+      const ticket=++detailRequest, owner=api.state.data?.self.id, screen=view;
+      const person=api.state.data?.friends.find(p=>p.id===target);
+      if(!person){detail=null;detailTarget="";view="home";error="Dieses Profil ist nicht mehr verfügbar.";render(true);navigation.restoreScroll();return;}
+      if(!person.shared && detail)detail.publication=null;
+      try {
+        const result=await window.MonsterAccount.social({action:"view",target});
+        if(ticket!==detailRequest || owner!==api.state.data?.self.id || screen!==view)return;
+        detail=result;render();navigation.restoreScroll();
+      }catch(failure){
+        if(ticket!==detailRequest || owner!==api.state.data?.self.id || screen!==view)return;
+        detail=null;detailTarget="";view="home";error=failure.publicMessage || "Sammlung gerade nicht verfügbar.";render(true);navigation.restoreScroll();
+      }
+    }
+    function restoreLocation() {
+      if(!restorePending)return false;
+      restorePending=false;
+      const saved=navigation.initial, owner=api.state.data?.self.id;
+      if(navigation.page!==saved.page)return false;
+      if(saved.page==="account" && saved.account?.owner===owner && saved.account.view==="edit")accountView="edit";
+      if(saved.page==="friends" && saved.social?.owner===owner && ["home","requests","add","code-entry","share-code","friend","compare"].includes(saved.social.view)) {
+        view=saved.social.view;
+        if(["friend","compare"].includes(view)){
+          if(/^[a-z0-9]{15}$/.test(saved.social.target)){reloadDetail(saved.social.target);return true;}
+          view="home";
+        }
+      }
+      render(true);navigation.restoreScroll();return false;
+    }
+
     function render(force = false) {
       const s = api.state, guest = s.phase === "guest";
+      const scroll=window.scrollY;
       friendsRoot.classList.toggle("hidden", guest);
       if (guest) {
         friendsRoot.replaceChildren(); accountRoot.replaceChildren(); headingActions.replaceChildren();
-        detail = found = null; view = "home"; accountView = "profile"; title.textContent = "Freunde";
+        detail = found = null; detailTarget="";view = "home"; accountView = "profile"; title.textContent = "Freunde";
         document.getElementById("account-title").textContent = "Konto & Freigaben";
         ++generation; return;
       }
+      persistLocation();
       title.textContent = ({home:"Freunde",requests:"Anfragen",add:"Hinzufügen","code-entry":"Freund finden","share-code":"Dein Code",friend:detail?.person.displayName,compare:"Vergleich"})[view] || "Freunde";
       headingActions.innerHTML = view === "home" && s.phase === "ready" ? button("Hinzufügen", "add", "", true) : "";
       document.getElementById("account-title").textContent = accountView === "edit" ? "Profil bearbeiten" : "Mein Konto";
       for (const [area, root] of [["friends", friendsRoot], ["account", accountRoot]]) {
         if (!force && root.contains(document.activeElement) && document.activeElement.matches("input,select,textarea") && !busy) continue;
         const back = area === "friends" && view !== "home" ? textButton(view === "code-entry" || view === "share-code" ? "← Hinzufügen" : view === "compare" ? "← Sammlung" : "← Freunde", "back") : "";
-        root.innerHTML = back + messages(area) + (s.phase === "loading" ? '<p class="hint" role="status">Wird geladen …</p>' : s.data ? (area === "friends" ? friendsContent(s.data) : accountContent(s.data)) : button("Erneut versuchen", "refresh"));
+        root.innerHTML = back + messages(area) + (s.phase === "loading" && !s.data ? '<p class="hint" role="status">Wird geladen …</p>' : s.data ? (area === "friends" ? (["friend","compare"].includes(view) && !detail ? '<p role="status">Sammlung wird geladen …</p>' : friendsContent(s.data)) : accountContent(s.data)) : button("Erneut versuchen", "refresh"));
         root.setAttribute("aria-busy", String(busy || s.phase === "loading"));
         if (busy) root.querySelectorAll("button,input,select").forEach(el => el.disabled = true);
       }
       if (busy) headingActions.querySelectorAll("button").forEach(el => el.disabled = true);
+      window.scrollTo({top:scroll,behavior:"instant"});
     }
 
-    function go(next) { view = next; error = notice = ""; render(true); title.focus(); window.scrollTo({top:0}); }
+    function go(next) { ++detailRequest; if(!["friend","compare"].includes(next))detailTarget="";view = next; error = notice = ""; render(true); title.focus({preventScroll:true}); window.scrollTo({top:0,behavior:"instant"}); navigation.settled(); }
     function navigateFriends(next) { document.querySelector('[data-view="friends"]').click(); go(next); }
     async function run(fn, area) {
       if (busy) return;
@@ -148,8 +190,8 @@
         return;
       }
       if (action === "change-code") { found = null; go("code-entry"); return; }
-      if (action === "edit-profile") { accountView = "edit"; error = notice = ""; render(true); document.getElementById("friend-name").focus(); return; }
-      if (action === "profile") { accountView = "profile"; error = notice = ""; render(true); document.getElementById("account-title").focus(); return; }
+      if (action === "edit-profile") { accountView = "edit"; profileDraft=null; error = notice = ""; render(true); document.getElementById("friend-name").focus({preventScroll:true}); navigation.settled();return; }
+      if (action === "profile") { accountView = "profile"; profileDraft=null; error = notice = ""; render(true); document.getElementById("account-title").focus({preventScroll:true});navigation.settled();return; }
       if (action === "rotate") return;
       if (["remove","block","revoke"].includes(action) && !confirm(({remove:"Freundschaft beenden? Ihr könnt eure Freigaben danach nicht mehr sehen.",block:"Kontakt blockieren? Anfragen und Freundschaft werden beendet.",revoke:"Freigabe beenden? Die geteilte Sammlung wird gelöscht. Deine lokale Sammlung bleibt erhalten."})[action])) return;
       await run(async () => {
@@ -183,6 +225,7 @@
       if (b) dispatch(b.dataset.social,b.dataset.id,accountRoot.contains(b) ? "account" : "friends");
     }
     friendsRoot.addEventListener("click", onClick); accountRoot.addEventListener("click", onClick); headingActions.addEventListener("click", onClick);
+    friendsRoot.addEventListener("input",e=>{if(e.target.id==="friend-code")pendingCode=e.target.value;});
     friendsRoot.addEventListener("submit", e => {
       if (e.target.id !== "friend-search") return;
       e.preventDefault();
@@ -196,9 +239,14 @@
       if (busy) return;
       // The deployed hook still expects this legacy field; there is no avatar UI.
       const body = {action:"profile",displayName:document.getElementById("friend-name").value,avatar:"can",favoriteCatalogId:document.getElementById("friend-favorite").value};
-      run(async () => { await api.perform(body); accountView = "profile"; notice = "Profil gespeichert."; }, "account");
+      run(async () => { await api.perform(body); accountView = "profile"; profileDraft=null; notice = "Profil gespeichert."; }, "account");
     });
+    function captureProfile() {
+      if(accountView==="edit" && document.getElementById("friend-name"))profileDraft={displayName:document.getElementById("friend-name").value,favoriteCatalogId:document.getElementById("friend-favorite").value};
+    }
+    accountRoot.addEventListener("input",captureProfile);
     accountRoot.addEventListener("change", e => {
+      captureProfile();
       if (["friend-collection","friend-reviews"].includes(e.target.id)) {
         const p = api.state.data.publication;
         shareDraft = shareDraft ?? {collection:p.shared, reviews:p.shared && p.shareReviews};
@@ -213,14 +261,28 @@
     });
     window.addEventListener("monster:friends", () => {
       if (api.state.phase === "guest") { busy = false; notice = error = ""; shareDraft = null; }
-      if (api.state.phase === "loading" && ["friend","compare"].includes(view)) { detail = null; view = "home"; }
+      if(api.state.phase==="ready") {
+        if(activeOwner!==api.state.data.self.id){activeOwner=api.state.data.self.id;profileDraft=null;}
+        const restored=restorePending;
+        if(restored)restoreLocation();
+        else if(lastData!==api.state.data && !busy && ["friend","compare"].includes(view) && detail && navigation.page==="friends")reloadDetail(detail.person.id);
+        lastData=api.state.data;
+      }
       if (api.state.phase === "ready" && linkedCode) { pendingCode = linkedCode; linkedCode = ""; navigateFriends("code-entry"); }
       render();
     });
     window.addEventListener("monster:view", e => {
-      if (e.detail.name === "friends") { view = "home"; detail = found = null; notice = error = ""; }
+      if(e.detail.restoring)return;
+      restorePending=false;++detailRequest;
+      if (e.detail.name === "friends") { view = "home"; detailTarget="";detail = found = null; notice = error = ""; }
       if (e.detail.name === "account") { accountView = "profile"; shareDraft = null; notice = error = ""; }
       render(true);
+    });
+    window.addEventListener("monster:account",()=>{
+      if(["guest","offline"].includes(window.MonsterAccount.state.phase) && ["friends","account"].includes(navigation.page))navigation.restoreScroll();
+      if(window.MonsterAccount.state.phase==="guest" && activeOwner){
+        ++detailRequest;activeOwner="";lastData=null;profileDraft=null;restorePending=false;navigation.clearPrivate();
+      }
     });
     // Links fill a search field only. Sending a request always needs a click.
     if (location.hash.startsWith("#friend=")) {
@@ -231,5 +293,6 @@
       }
     }
     render();
+    if(["friends","account"].includes(navigation.page) && window.MonsterAccount.state.phase==="guest")navigation.restoreScroll();
   });
 })();
