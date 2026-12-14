@@ -4,6 +4,7 @@
     "style.css",
     "catalog.js",
     "config.js",
+    "navigation.js",
     "online-catalog.js",
     "database.js",
     "collection-store.js",

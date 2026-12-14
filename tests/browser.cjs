@@ -229,6 +229,7 @@ async function screenshot(name) {
   assert.equal(await evaluate('document.querySelectorAll(".can-card").length'), 1, 'Existing collection survives offline launch');
   console.log('PASS: Installable manifest, scoped service worker, offline restart, all 32 photos and local scanner.');
   await require('./scanner-collection-browser.cjs')({cdp,evaluate,until,click,input,screenshot,assert});
+  await require('./navigation-browser.cjs')({cdp,evaluate,until,click,assert});
   assert.ok(requests.filter(u => /openfoodfacts/i.test(u)).every(u => !/image|photo/.test(u)), 'No OFF photo requests');
   assert.deepEqual(errors, [], 'No uncaught browser exceptions');
   console.log('PASS: 32 local photos, filters, scan, correction, offline assignment, persistence, ratings, notes, caffeine, desktop/mobile layouts.');

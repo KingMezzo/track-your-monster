@@ -209,7 +209,8 @@
   }
 
   /* ---------- Navigation ---------- */
-  function showView(name) {
+  function showView(name, restoring=false) {
+    if(!MonsterNavigation.pageChanged(name,restoring))return;
     if (name !== "scan") stopScanner();
     $$(".view").forEach(v => v.classList.toggle("hidden", v.id !== "view-" + name));
     $$(".nav-btn").forEach(b => {
@@ -217,11 +218,11 @@
       if (b.dataset.view === name) b.setAttribute("aria-current", "page");
       else b.removeAttribute("aria-current");
     });
-    window.scrollTo({ top: 0 });
+    if(!restoring)window.scrollTo({ top: 0, behavior:"instant" });
     if (name === "vault") renderVault();
     if (name === "health") renderHealth();
     if (name === "catalog") renderCatalog();
-    window.dispatchEvent(new CustomEvent("monster:view", {detail:{name}}));
+    window.dispatchEvent(new CustomEvent("monster:view", {detail:{name,restoring}}));
   }
 
   /* ---------- Rendering: Header ---------- */
@@ -554,6 +555,7 @@
   function setScanUi(on) {
     const wasOn = scanning;
     if (on && !wasOn) {
+      MonsterNavigation.remember();
       scannerScroll = window.scrollY;
       document.body.style.setProperty("--scan-scroll", -scannerScroll + "px");
     }
@@ -835,7 +837,8 @@
     try { localStorage.removeItem(LS_IMG_KEY); } catch (e) { /* Browser-Speicher gesperrt */ }
     bindEvents();
     renderHeader();
-    showView("scan");
+    showView(MonsterNavigation.initial.page,true);
+    if(!["friends","account"].includes(MonsterNavigation.initial.page))MonsterNavigation.restoreScroll();
     const updateCatalog = () => {
       if (consolidateCollection()) save();
       const status = $("#catalog-sync-status");
