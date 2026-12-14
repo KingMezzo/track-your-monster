@@ -6,6 +6,7 @@
     let mode = "login";
     let action = 0;
     let suppressError = false;
+    let deleting = false;
     function switchMode(next, focus = true) {
       mode=next;
       suppressError=true;
@@ -27,6 +28,10 @@
       $("account-member").classList.toggle("hidden",!signed);
       $("account-settings-guest").classList.toggle("hidden",signed);
       $("friends-guest-intro").classList.toggle("hidden",signed);
+      $("account-delete-form").classList.toggle("hidden",!signed);
+      $("account-delete-login").classList.toggle("hidden",signed);
+      $("account-delete-submit").disabled=deleting || s.phase==="loading";
+      if(!signed)$("account-delete-password").value="";
       $("account-loading").classList.toggle("hidden",!waiting);
       $("account-forms").classList.toggle("hidden",waiting);
       $("account-error").textContent=s.error;
@@ -86,6 +91,25 @@
     });
     $("account-refresh").addEventListener("click",()=>account.refresh());
     $("account-reconnect").addEventListener("click",()=>account.refresh());
+    $("account-delete-form").addEventListener("submit",async e=>{
+      e.preventDefault();if(deleting)return;
+      const owner=account.state.member?.id;
+      const password=$("account-delete-password").value;
+      $("account-delete-password").value="";deleting=true;render();
+      $("account-delete-result").textContent="Konto wird gelöscht …";
+      try {
+        await account.deleteAccount(password);
+        try {
+          const key="monsterTracker.publishConsent.v1";
+          const values=JSON.parse(localStorage.getItem(key)) || {};
+          delete values[window.MonsterConfig.apiBase+":"+owner];
+          localStorage.setItem(key,JSON.stringify(values));
+        }catch(_){}
+        $("account-delete-details").open=false;
+        $("account-delete-result").textContent="Onlinekonto gelöscht. Deine lokale Sammlung bleibt erhalten.";
+      }catch(failure){$("account-delete-result").textContent=failure.message;}
+      finally{deleting=false;render();}
+    });
     window.addEventListener("monster:account",render);
     window.addEventListener("monster:catalog",render);
     render();account.start();

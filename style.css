@@ -102,6 +102,17 @@ textarea.input { width: 100%; resize: vertical; min-height: 100px; line-height: 
 .reader-placeholder > span { font-size: .8125rem; color: var(--muted); }
 .reader-wrap.live .reader-placeholder { display: none; }
 .reader-wrap.live { border-color: var(--neon); }
+@media(max-width:760px), (max-height:500px) {
+  body.scanner-active { position:fixed; top:var(--scan-scroll,0); left:0; width:100%; overflow:hidden; overscroll-behavior:none; }
+  .scanner-active #view-scan { animation:none; transform:none; }
+  .scanner-active .scanner-panel { position:fixed; z-index:90; inset:0; margin:0; height:100dvh; width:100%; border:0; border-radius:0; padding:calc(16px + env(safe-area-inset-top)) 16px calc(16px + env(safe-area-inset-bottom)); display:grid; grid-template-rows:auto minmax(0,1fr) auto auto; gap:12px; background:var(--bg); }
+  .scanner-active .scanner-panel .panel-heading { margin:0; }
+  .scanner-active .reader-wrap { align-self:center; width:100%; height:min(65dvh,420px); min-height:0; max-height:100%; }
+  .scanner-active #reader { height:100%; position:relative; }
+  .scanner-active #reader video { height:100% !important; object-fit:contain; }
+  .scanner-active .scan-msg { margin:0; min-height:1.4em; }
+  .scanner-active .bottom-nav { visibility:hidden; }
+}
 .scan-msg { min-height: 1.4em; margin: 8px 0; font-size: .875rem; color: var(--muted); }
 .scan-msg.error { color: var(--danger); }
 .browse-banner { position: relative; display: flex; width: 100%; flex-direction: column; text-align: left; padding: 23px 28px; border: 1px solid #4a5435; border-left: 3px solid var(--neon); border-radius: 2px; background: #20261a; }

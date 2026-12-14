@@ -27,7 +27,10 @@ module.exports = async function installAccountFlow({socket,cdp,evaluate,until,cl
       if(body.inviteCode!=='FRIENDS-2026-TEST'){status=400;data={message:'Einladung nicht verfügbar.'};}
       else {id='bbbbbbbbbbbbbbb';username=body.username;profileName='';status=201;data={registered:true,id};}
     }else if(route==='/api/tym/friends'){
-      if(request.method==='GET')data=socialState();
+      if(body.action==='delete-account'){
+        if(body.password!==password){status=400;data={message:'Passwort stimmt nicht.'};}
+        else data={deleted:true};
+      }else if(request.method==='GET')data=socialState();
       else if(body.action==='lookup')data={person:other,relationship:relation==='accepted'?'accepted':relation==='none'?'none':'pending',direction:relation};
       else if(body.action==='view')data={person:other,publication:{shared:true,shareReviews:true,publishedAt:'2026-12-13T10:00:00Z',entries:[{key:'catalog:original',catalogId:'original',name:'Original',rating:5,tags:['Fruchtig']}]}};
       else if(body.action==='profile'){ownName=body.displayName;ownAvatar=body.avatar;ownFavorite=body.favoriteCatalogId;data={saved:true};}
@@ -111,6 +114,21 @@ module.exports = async function installAccountFlow({socket,cdp,evaluate,until,cl
       assert.equal(await evaluate('document.documentElement.scrollWidth<=innerWidth'),true,'register overflow at '+width);
     }
     await screenshot('account-register-mobile');
+    expired=false;
+    await click('#account-show-login');await input('#login-username',username);await input('#login-password',password);
+    await evaluate('document.querySelector("#account-login").requestSubmit()');await until('MonsterAccount.state.phase==="ready"');
+    await click('.header-settings');await click('#account-delete-details summary');
+    const localBeforeDeletion=await evaluate('localStorage.getItem("monsterTracker.v1")');
+    await input('#account-delete-password','wrong-password');await evaluate('document.querySelector("#account-delete-form").requestSubmit()');
+    await until('document.querySelector("#account-delete-result").textContent.includes("Passwort stimmt nicht")');
+    assert.equal(await evaluate('MonsterAccount.state.phase'),'ready');
+    await input('#account-delete-password',password);await evaluate('document.querySelector("#account-delete-form").requestSubmit()');
+    await until('document.querySelector("#account-delete-result").textContent.includes("Onlinekonto gelöscht")');
+    assert.equal(await evaluate('MonsterAccount.state.phase'),'guest');
+    assert.equal(await evaluate('MonsterFriends.state.data'),null);
+    assert.equal(await evaluate('localStorage.getItem("monsterTracker.auth.v1")'),null);
+    assert.equal(await evaluate('localStorage.getItem("monsterTracker.v1")'),localBeforeDeletion);
+    assert.equal(await evaluate('document.querySelector("#account-delete-password").value'),'');
     assert.ok(calls.filter(c=>c.route==='/api/tym/register' && c.method==='POST').every(c=>Object.keys(c.body).sort().join(',')==='inviteCode,password,username'));
     console.log('PASS: Account UI login, invalid credentials, token refresh, logout, registration, password clearing, local-data preservation and mobile layouts (API fixtures, no real account writes).');
   };

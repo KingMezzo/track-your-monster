@@ -30,7 +30,7 @@
         const failure = error(response.status === 401 || response.status === 403 ? "auth" : "server", "Anfrage fehlgeschlagen.");
         failure.status = response.status;
         // Only a small allowlist of public validation messages may reach the UI.
-        const allowed = ["Einladung nicht verfügbar.", "Benutzername bereits vergeben.",
+        const allowed = ["Einladung nicht verfügbar.", "Benutzername bereits vergeben.", "Passwort stimmt nicht.",
           "Dieser Code ist nicht verfügbar.", "Das ist dein eigener Code.",
           "Dieses Profil ist nicht mehr verfügbar.", "Dieser Kontakt ist nicht verfügbar.",
           "Diese Anfrage ist nicht mehr verfügbar.", "Diese Freundschaft ist nicht mehr verfügbar.",
@@ -141,6 +141,19 @@
     get state() { return state; },
     start() { return pending || (pending = restore()); },
     signIn, register,
+    async deleteAccount(password) {
+      const current=auth, ticket=epoch;
+      if(!current)throw error("auth","Bitte melde dich erneut an.");
+      try {
+        const result=await request("/api/tym/friends",{token:current.token,body:{action:"delete-account",password}});
+        if(result.deleted!==true)throw error("invalid","Die Kontolöschung wurde nicht bestätigt.");
+        if(ticket===epoch)window.MonsterAccount.signOut();
+        return true;
+      } catch(failure) {
+        if(failure.status===404)throw error("unavailable","Kontolöschung auf dem Server noch nicht eingerichtet.");
+        throw error("deletion",failure.publicMessage || (failure.kind==="network" ? "Keine Bestätigung vom Server. Verbindung prüfen und erneut versuchen." : "Konto konnte nicht gelöscht werden. Bitte erneut versuchen."));
+      }
+    },
     // Keep the bearer token inside this module; social calls never expose it to UI code.
     async social(body) {
       const current=auth, ticket=epoch;
