@@ -4,6 +4,7 @@ module.exports = async function installAccountFlow({socket,cdp,evaluate,until,cl
   let id='aaaaaaaaaaaaaaa', username='testuser', profileName='Alex', expired=false;
   const password='Testing-password-2026';
   const other={id:'ccccccccccccccc',displayName:'Alex & <Freund>',avatar:'star',favoriteCatalogId:'original'};
+  const peerSettings={reviews:true};
   let publication={revision:0,source:'',shared:false,shareReviews:false,entries:[],publishedAt:''};
   let relation='incoming', ownName='', ownAvatar='can', ownFavorite='';
   const socialState=()=>({self:{id,displayName:ownName||username,avatar:ownAvatar,favoriteCatalogId:ownFavorite},code:'ABCDEFGHIJKLMNOP',publication,
@@ -32,7 +33,7 @@ module.exports = async function installAccountFlow({socket,cdp,evaluate,until,cl
         else data={deleted:true};
       }else if(request.method==='GET')data=socialState();
       else if(body.action==='lookup')data={person:other,relationship:relation==='accepted'?'accepted':relation==='none'?'none':'pending',direction:relation};
-      else if(body.action==='view')data={person:other,publication:{shared:true,shareReviews:true,publishedAt:'2026-12-13T10:00:00Z',entries:[{key:'catalog:original',catalogId:'original',name:'Original',rating:5,tags:['Fruchtig']}]}};
+      else if(body.action==='view')data={person:other,publication:{shared:true,shareReviews:peerSettings.reviews,publishedAt:'2026-12-13T10:00:00Z',entries:[{key:'catalog:original',catalogId:'original',name:'Original',rating:5,tags:['Fruchtig']},{key:'catalog:mango-loco',catalogId:'mango-loco',name:'Mango Loco',rating:0,tags:[]},{key:'custom:other',catalogId:'',name:'Eigene Sorte',rating:3,tags:[]}].map(x=>peerSettings.reviews?x:{key:x.key,catalogId:x.catalogId,name:x.name})}};
       else if(body.action==='profile'){ownName=body.displayName;ownAvatar=body.avatar;ownFavorite=body.favoriteCatalogId;data={saved:true};}
       else if(body.action==='publish'){publication={...body,shared:true,revision:body.revision+1,publishedAt:'2026-12-13T10:00:00Z'};data={publication};}
       else if(body.action==='revoke'){publication={revision:publication.revision+1,source:'',shared:false,shareReviews:false,entries:[],publishedAt:''};data={publication};}
@@ -95,7 +96,7 @@ module.exports = async function installAccountFlow({socket,cdp,evaluate,until,cl
     await until('MonsterAccount.state.phase==="ready"');
     assert.equal(await evaluate('document.querySelector("#account-identity").textContent'),'new_user');
     await until('MonsterFriends.state.phase==="ready"');
-    await require('./friends-browser-flow.cjs')({cdp,evaluate,until,click,input,screenshot,assert,calls});
+    await require('./friends-browser-flow.cjs')({cdp,evaluate,until,click,input,screenshot,assert,calls,peerSettings});
     for(const width of [320,390,768,1440]){
       await cdp('Emulation.setDeviceMetricsOverride',{width,height:900,deviceScaleFactor:1,mobile:width<760});
       assert.equal(await evaluate('document.documentElement.scrollWidth<=innerWidth'),true,'account overflow at '+width);

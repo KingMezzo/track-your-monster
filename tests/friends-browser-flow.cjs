@@ -1,5 +1,5 @@
 /* UI flow with intercepted API responses. Real authorization is tested separately in PocketBase. */
-module.exports=async({cdp,evaluate,until,click,input,screenshot,assert,calls})=>{
+module.exports=async({cdp,evaluate,until,click,input,screenshot,assert,calls,peerSettings})=>{
   const active='.view:not(.hidden)';
   async function action(name){
     await until('!document.querySelector('+JSON.stringify(active+' [aria-busy=true]')+')');
@@ -12,6 +12,7 @@ module.exports=async({cdp,evaluate,until,click,input,screenshot,assert,calls})=>
   async function layouts(label){for(const width of [320,390,768,1440]){
     await cdp('Emulation.setDeviceMetricsOverride',{width,height:900,deviceScaleFactor:1,mobile:width<760});
     assert.equal(await evaluate('document.documentElement.scrollWidth<=innerWidth'),true,label+' overflow at '+width);
+    if(label==='comparison')assert.equal(await evaluate('[...document.querySelectorAll(".comparison-visual img")].every(img=>{const a=img.getBoundingClientRect(),b=img.parentElement.getBoundingClientRect();return a.height<=b.height+1 && a.bottom<=b.bottom+1})'),true,'can images stay inside shelves at '+width);
   }}
   assert.equal(await evaluate('document.querySelector("#friends-title").textContent'),'Freunde');
   assert.equal(await evaluate('document.querySelectorAll("#view-friends h1").length'),1);
@@ -30,7 +31,8 @@ module.exports=async({cdp,evaluate,until,click,input,screenshot,assert,calls})=>
   await cdp('Emulation.setDeviceMetricsOverride',{width:390,height:844,deviceScaleFactor:1,mobile:true});await screenshot('friends-home-mobile');
   await action('open');await until('document.querySelector("#friends-title")?.textContent==="Alex & <Freund>"');
   await screenshot('friend-collection');
-  await action('compare');assert.match(await evaluate('document.querySelector("#friends-root").textContent'),/lokale Sammlung/);
+  await action('compare');assert.match(await evaluate('document.querySelector(".vending-empty").textContent'),/Noch keine gemeinsamen Sorten/);
+  assert.equal(await evaluate('document.querySelectorAll(".comparison-person-them .comparison-can").length'),3,'empty own collection still shows peer varieties');
   await account();
   assert.equal(await evaluate('document.querySelector("#account-share-state").textContent'),'Nur für dich');
   assert.equal(await evaluate('document.querySelector("#friend-avatar")'),null);
@@ -45,7 +47,7 @@ module.exports=async({cdp,evaluate,until,click,input,screenshot,assert,calls})=>
   assert.match(await evaluate('document.querySelector(".profile-hero img").src'),/monster-ultra-white/);
   assert.equal(await evaluate('document.querySelector("#friend-profile")'),null);
   // Give the real app a local collection, including private fields that must never travel.
-  await evaluate(`localStorage.setItem('monsterTracker.v1',JSON.stringify({cans:{'catalog:original':{count:17,rating:4,tags:['Fruchtig'],note:'NEVER UPLOAD THIS NOTE',first:1}},log:[{ts:1,mg:160}],custom:{}}))`);
+  await evaluate(`localStorage.setItem('monsterTracker.v1',JSON.stringify({cans:{'catalog:original':{count:17,rating:4,tags:['Fruchtig'],note:'NEVER UPLOAD THIS NOTE',first:1},'catalog:ultra-white':{count:1,rating:0,tags:[],note:'',first:2},'12345678':{count:1,rating:3,tags:[],note:'',first:3}},log:[{ts:1,mg:160}],custom:{'12345678':{ean:'12345678',name:'Eigene Sorte',sub:'',identificationVersion:2}}}))`);
   await cdp('Page.reload');await until('window.MonsterFriends?.state.phase==="ready"');
   await account();
   const publishes=()=>calls.filter(c=>c.route==='/api/tym/friends' && c.body.action==='publish');
@@ -79,8 +81,22 @@ module.exports=async({cdp,evaluate,until,click,input,screenshot,assert,calls})=>
   assert.equal(publishes().length,publishedBeforeNote,'note changes never trigger a publication');
   await click('[data-close="modal-detail"]');await home();
   await action('open');await until('document.querySelector("#friends-title")?.textContent==="Alex & <Freund>"');await action('compare');
-  assert.match(await evaluate('document.querySelector("#friends-root").textContent'),/Gemeinsame Sorten/);
-  await screenshot('friend-comparison');await layouts('comparison');
+  assert.equal(await evaluate('document.querySelector("#vending-title").textContent'),'Gemeinsam');
+  assert.equal(await evaluate('document.querySelectorAll(".vending-slot article").length'),0);
+  assert.equal(await evaluate('document.querySelectorAll(".vending-slot:not(.vending-vacant)").length'),1);
+  assert.equal(await evaluate('document.querySelectorAll(".comparison-person-me .comparison-can").length'),2);
+  assert.equal(await evaluate('document.querySelectorAll(".comparison-person-them .comparison-can").length'),2);
+  assert.equal(await evaluate('document.querySelector(".comparison-visual img").getAttribute("src")'),'monster_pictures/monster-original.webp');
+  assert.match(await evaluate('document.querySelector(".vending-slot .compare-score-me").textContent'),/5/);
+  assert.equal(await evaluate('document.querySelector(".comparison-owners .owner-them").textContent'),'Alex & <Freund>');
+  await evaluate('Promise.all([...document.querySelectorAll(".comparison-visual img")].map(img=>{img.loading="eager";return img.decode()}))');
+  await cdp('Emulation.setDeviceMetricsOverride',{width:1440,height:1080,deviceScaleFactor:1,mobile:false});await screenshot('friend-comparison');await layouts('comparison');
+  await cdp('Emulation.setDeviceMetricsOverride',{width:390,height:844,deviceScaleFactor:1,mobile:true});await screenshot('friend-comparison-mobile');
+  peerSettings.reviews=false;
+  await home();await action('open');await until('document.querySelector("#friends-title")?.textContent==="Alex & <Freund>"');await action('compare');
+  assert.equal(await evaluate('document.querySelectorAll(".vending-slot .compare-score-them svg").length'),1,'private ratings show a lock');
+  assert.match(await evaluate('document.querySelector(".vending-slot .compare-score-them").textContent'),/Bewertung privat/);
+  peerSettings.reviews=true;
   await account();await layouts('account');
   await cdp('Emulation.setDeviceMetricsOverride',{width:390,height:844,deviceScaleFactor:1,mobile:true});await screenshot('account-sharing-mobile');
   await click('#friend-collection');
