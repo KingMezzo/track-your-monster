@@ -15,3 +15,6 @@
 /scripts/
 /tests/catalog-api.test.cjs
 /tests/registration.test.cjs
+
+!/backend/pb_migrations/1797500000_barcode_reviews.js
+!/backend/pb_hooks/barcode-reviews.pb.js

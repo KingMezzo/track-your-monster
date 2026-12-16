@@ -74,7 +74,23 @@ module.exports=async({cdp,evaluate,until,click,input,screenshot,assert,calls,pee
   await action('save-sharing');await until('MonsterFriends.state.data.publication.shared');
   assert.equal(publishes().length,1);
   assert.equal(await evaluate('document.querySelector("#account-share-state").textContent'),'Mit Freunden geteilt');
+  await evaluate(`window.MonsterSharedBarcodes['00000012345678']='original';window.MonsterCollection.barcodeEntries=()=>[{barcode:'12345678',catalogId:'original'}];window.dispatchEvent(new CustomEvent('monster:catalog'));`);
+  await account();
   assert.equal(await evaluate('document.querySelectorAll(".medal-earned").length'),1);
+  if(await evaluate('!!document.querySelector(".award-dialog[open]")'))await click('.award-dialog button');
+  await evaluate(`delete window.MonsterSharedBarcodes['00000012345678'];window.dispatchEvent(new CustomEvent('monster:catalog'));`);
+  assert.equal(await evaluate('!!document.querySelector(".award-dialog[open]")'),false);
+  await cdp('Emulation.setEmulatedMedia',{features:[{name:'prefers-reduced-motion',value:'reduce'}]});
+  await evaluate(`window.MonsterSharedBarcodes['00000012345678']='original';window.dispatchEvent(new CustomEvent('monster:catalog'));`);
+  await until('!!document.querySelector(".award-dialog[open]")');
+  assert.equal(await evaluate('getComputedStyle(document.querySelector(".award-symbol")).animationName'),'none');
+  assert.match(await evaluate('document.querySelector(".award-dialog").textContent'),/Erster Fund/);
+  await screenshot('achievement-unlocked');
+  await click('.award-dialog button');
+  await evaluate(`window.dispatchEvent(new CustomEvent('monster:catalog'));`);
+  assert.equal(await evaluate('!!document.querySelector(".award-dialog[open]")'),false,'no duplicate animation');
+  await cdp('Emulation.setEmulatedMedia',{features:[]});
+
   await click('#social-settings [name="shareAchievements"]');
   await click('#social-settings [name="leagueEnabled"]');
   await evaluate('document.querySelector("#social-settings").requestSubmit()');

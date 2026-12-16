@@ -55,6 +55,24 @@
     }catch(e){if(ticket===epoch && e.status===409){remember(false);await load();}throw Object.assign(new Error(message(e)),{status:e.status});}
     finally{if(ticket===epoch)busy=false;}
   }
+  let registering=false;const registered=new Set();
+  async function registerKnown(){
+    if(registering || state.phase!=="ready" || busy)return;
+    registering=true;const ticket=epoch;
+    try {
+      for(const row of window.MonsterCollection.barcodeEntries?.() || []){
+        if(ticket!==epoch)break;
+        if(window.MonsterSharedBarcodes?.[row.barcode.padStart(14,"0")]!==row.catalogId)continue;
+        if(registered.has(owner+":"+row.barcode))continue;
+        if(state.data.barcodeReviews?.some(x=>x.barcode===row.barcode.padStart(14,"0")))continue;
+        registered.add(owner+":"+row.barcode);
+        try{await perform({action:"barcode-submit",...row});}catch(e){registered.delete(owner+":"+row.barcode);throw e;}
+      }
+    }catch(_){}finally{registering=false;}
+  }
+  window.addEventListener("monster:barcode",registerKnown);
+  window.addEventListener("monster:friends",registerKnown);
+  window.addEventListener("monster:catalog",registerKnown);
   function schedule(){clearTimeout(timer);timer=setTimeout(sync,900);}
   async function sync(){
     const p=state.data?.publication;

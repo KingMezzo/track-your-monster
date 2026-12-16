@@ -30,6 +30,14 @@ function definitions(app) {
     symbol:r.getString("symbol"),rule:r.getString("rule"),rarity:r.getString("rarity"),threshold:r.getInt("threshold")
   }));
 }
+function qualified(app,id,rows) {
+ const approved=new Set(find(app,"barcode_reviews","owner = {:id}",{id}).filter(r=>{
+ if(r.getString("status")==="rejected")return false;
+ const b=find(app,"catalog_barcodes","barcode = {:code}",{code:r.getString("barcode")})[0];
+ return b && app.findRecordById("catalog_products",b.getString("product")).getString("catalogId")===r.getString("catalogId");
+ }).map(r=>r.getString("catalogId")));
+ return rows.filter(x=>approved.has(x.catalogId));
+}
 function earned(app, rows, rules) {
   const products=new Map(find(app,"catalog_products","").map(p=>[p.getString("catalogId"),p]));
   const ids=[...new Set(rows.map(x=>x.catalogId).filter(id=>products.has(id)))];
@@ -44,7 +52,7 @@ function features(app,id) {
 }
 function medals(app,id,rules) {
   const pub=publication(app,id,false);
-  return features(app,id).shareAchievements && pub?.shared ? earned(app,pub.entries,rules) : null;
+  return features(app,id).shareAchievements && pub?.shared ? earned(app,qualified(app,id,pub.entries),rules) : null;
 }
 function overview(app, id) {
   const friends=[], incoming=[], outgoing=[], blocks=[], rules=definitions(app);
@@ -63,12 +71,12 @@ function overview(app, id) {
   for (const list of [friends,incoming,outgoing,blocks]) list.sort((a,b)=>a.displayName.localeCompare(b.displayName));
   const settings=features(app,id), pub=publication(app,id,true);
   const participants=settings.leagueEnabled && pub.shared ? [
-    {...identity(app,id,false),varieties:new Set(pub.entries.filter(x=>x.catalogId).map(x=>x.catalogId)).size},
-    ...friends.filter(p=>p.leagueEnabled && p.shared).map(p=>({...p,varieties:new Set(publication(app,p.id,false).entries.filter(x=>x.catalogId).map(x=>x.catalogId)).size}))
+    {...identity(app,id,false),varieties:new Set(qualified(app,id,pub.entries).filter(x=>x.catalogId).map(x=>x.catalogId)).size},
+    ...friends.filter(p=>p.leagueEnabled && p.shared).map(p=>({...p,varieties:new Set(qualified(app,p.id,publication(app,p.id,false).entries).filter(x=>x.catalogId).map(x=>x.catalogId)).size}))
   ].sort((a,b)=>b.varieties-a.varieties || a.displayName.localeCompare(b.displayName)) : [];
   let rank=0,previous=-1;
   const league=participants.map((p,i)=>{if(p.varieties!==previous)rank=i+1;previous=p.varieties;return {id:p.id,displayName:p.displayName,favoriteCatalogId:p.favoriteCatalogId,varieties:p.varieties,rank};});
-  return {settings,achievementDefinitions:rules,league,self:identity(app,id,false), code:social(app,id).getString("code"), publication:publication(app,id,true), friends,incoming,outgoing,blocks};
+  return {barcodeReviews:find(app,"barcode_reviews","owner = {:id}",{id}).map(r=>({barcode:r.getString("barcode"),catalogId:r.getString("catalogId"),status:r.getString("status")})),settings,achievementDefinitions:rules,league,self:identity(app,id,false), code:social(app,id).getString("code"), publication:publication(app,id,true), friends,incoming,outgoing,blocks};
 }
 function lookup(app,id,code) {
   if (typeof code !== "string" || !/^[A-Z0-9]{16}$/.test(code)) throw new BadRequestError("Dieser Code ist nicht verfügbar.");
@@ -112,13 +120,21 @@ function act(app,id,body) {
     if(Object.keys(body).some(k=>!["action","password"].includes(k)))throw new BadRequestError("Ungültige Kontoaktion.");
     const member=app.findRecordById("members",id);
     if(typeof body.password!=="string" || body.password.length>128 || !member.validatePassword(body.password))throw new BadRequestError("Passwort stimmt nicht.");
-    for(const table of ["member_profiles","member_preferences","friend_profiles","friend_publications"]) {
+    for(const table of ["member_profiles","member_preferences","friend_profiles","friend_publications","barcode_reviews"]) {
       for(const row of find(app,table,"owner = {:id}",{id}))app.delete(row);
     }
     for(const row of find(app,"friend_links","a = {:id} || b = {:id} || sender = {:id}",{id}))app.delete(row);
     for(const row of find(app,"registration_codes","usedBy = {:id}",{id}))app.delete(row);
     app.delete(member);
     return {deleted:true};
+  }
+  if(action==="barcode-submit") {
+    if(typeof body.barcode!=="string" || !/^(?:\d{8}|\d{12,14})$/.test(body.barcode) || typeof body.catalogId!=="string" || !find(app,"catalog_products","catalogId = {:id}",{id:body.catalogId}).length)throw new BadRequestError("Ungültiger Barcode oder Sorte.");
+    const barcode=body.barcode.padStart(14,"0");
+    let r=find(app,"barcode_reviews","owner = {:id} && barcode = {:barcode}",{id,barcode})[0];
+    if(r)return {status:r.getString("status")};
+    if(find(app,"barcode_reviews","owner = {:id}",{id}).length>=500)throw new BadRequestError("Zu viele Einreichungen.");
+    r=create(app,"barcode_reviews",{owner:id,barcode,catalogId:body.catalogId,status:"pending"});return {status:"pending"};
   }
   if(action==="lookup")return lookup(app,id,body.code);
   if(action==="view") {

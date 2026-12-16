@@ -116,3 +116,38 @@ Bei Problemen zuerst Container-Logs und Dateipfade kontrollieren. Die App-Meldun
 Abzeichen werden aus dem aktuellen Sammlungsstand berechnet. Eine Änderung an Sammlung, Seltenheit oder Definition kann die Vitrine verändern. Das eigene Profil verwendet die lokale Sammlung; Freunde sehen Abzeichen anhand der freigegebenen Kopie. Ohne Verbindung können die Stände abweichen. Eine dauerhafte Freischalthistorie und frei wählbare Top-3-Abzeichen gibt es noch nicht.
 
 Die Liga zählt unterschiedliche bekannte Katalogsorten aus der geteilten Sammlung. Bestehende Einträge zählen vorerst mit. Freigabe und Ligateilnahme sind standardmäßig ausgeschaltet. Beim Entzug der Sammlungsfreigabe erscheint das Konto nicht mehr in der Liga; die Ligaeinstellung bleibt für eine spätere Freigabe gespeichert. Barcode-Eingabe und Scan beweisen weder Besitz noch Konsum.
+
+
+## Update: Barcode-Prüfung und Freischaltanimation
+
+Das frühere Update muss bereits eingerichtet sein. Das folgende Update benötigt eine **weitere Migration** und einen **neuen Hook**. Die SQL-Konsole wird nicht verwendet.
+
+1. In PocketBase unter Einstellungen → Backups ein neues Backup erstellen.
+2. In FileBrowser `/mnt/ssd/track-your-monster/pb_hooks/social-migration/` öffnen und vom PC `backend/pb_migrations/1797500000_barcode_reviews.js` hochladen. Bestehende erfolgreich ausgeführte Migrationen dürfen dort bleiben; keine alten Bootstrap-Dateien hinzufügen.
+3. In Arcane den bestehenden Track-your-Monster-Container öffnen, dessen Terminal mit `/bin/sh` starten. Bei den bereits geprüften Containerpfaden `/pb/pb_hooks` und `/pb/pb_data` diese zwei Befehle nacheinander eingeben:
+
+   ```sh
+   cd /pb/pb_hooks/social-migration
+   ```
+
+   ```sh
+   /pb/pocketbase migrate up --dir=/pb/pb_data --migrationsDir=.
+   ```
+
+4. Im PocketBase-Dashboard muss jetzt die Collection `barcode_reviews` erscheinen. Ihre API-Regeln gesperrt lassen.
+5. In FileBrowser im Ordner `/mnt/ssd/track-your-monster/pb_hooks/` die aktuelle `friends-lib.js` ersetzen und die neue Datei `barcode-reviews.pb.js` hochladen. Beide stammen aus `backend/pb_hooks/` auf deinem PC.
+6. Den bestehenden Track-your-Monster-Container in Arcane neu starten und dessen Logs auf Fehler prüfen.
+7. Das neue Frontend aus diesem Branch veröffentlichen. Die installierte App schließen und neu starten.
+
+### Einen Vorschlag prüfen
+
+1. Ein angemeldeter Nutzer öffnet die gescannte Dose in der Sammlung und drückt **Zur Prüfung einreichen**. Übertragen werden nur Barcode und gewählte Sorte; keine Notizen oder Trinkmengen.
+2. Öffne im PocketBase-Dashboard `barcode_reviews` und filtere nach `status = pending`.
+3. Prüfe Barcode und `catalogId` gegen eine verlässliche Produktquelle. `owner` und `barcode` nicht verändern. Bei falscher Sorte ablehnen, statt einen fremden Vorschlag auf Verdacht umzuschreiben.
+4. Setze `status` auf `approved` und speichere. Der neue Hook trägt die Zuordnung automatisch in `catalog_barcodes` ein. Bei Konflikten mit einer bestehenden Zuordnung erscheint ein Fehler; diesen zuerst klären.
+5. Zum Ablehnen `status = rejected` setzen und speichern. Der persönliche Sammlungseintrag bleibt erhalten, zählt aber für dieses Konto nicht zur Wertung.
+6. Die App neu starten, damit sie den Katalog und Freundesdaten aktualisiert. Eine bestätigte Zuordnung zählt anschließend für Liga und Abzeichen. Bekannte zentrale Barcodes werden bei angemeldeten Konten automatisch privat zur Wertung registriert; unbekannte Barcodes werden nur per Button eingereicht.
+
+**Geänderte Wertung:** Ein alter Eintrag nur aus dem Katalog hat keinen Barcode-Nachweis und zählt jetzt nicht mehr. Die Sorte bleibt in der persönlichen Sammlung. Ein Scan beziehungsweise eine Barcode-Eingabe mit zentral bekannter Zuordnung ist für die Wertung erforderlich. Mengen und Trinkverlauf zählen weiterhin nicht. Bestätigt ist die Zuordnung des Barcodes zur Sorte, kein Besitz oder Konsum.
+
+**Animation:** Beim ersten Start nach diesem Update werden schon erfüllte Abzeichen ohne Animation übernommen. Neu erreichte Abzeichen erscheinen danach einzeln in einem schließbaren Dialog. Bei reduzierter Bewegung entfällt die Bewegung. Fällt eine Bedingung weg, verschwindet das Abzeichen; beim erneuten Erreichen darf die Animation wieder erscheinen. Der Anzeigestand wird pro Konto und Gerät gespeichert, nicht als dauerhafte Errungenschaft.
