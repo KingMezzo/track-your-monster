@@ -17,6 +17,7 @@
       const rating = latest.find(x => x.reviewUpdated || x.rating) || latest[0];
       const dates = rows.map(x => x.first).filter(x => Number.isFinite(x) && x > 0);
       state.cans[target] = {...state.cans[target],
+        barcodes:[...new Set(keys.flatMap(k=>[k,...(state.cans[k].barcodes || [])]).filter(code=>/^(?:\d{8}|\d{12,14})$/.test(code)))],
         count:rows.reduce((n,x) => n + (Number(x.count) || 0), 0),
         rating:rating.rating || 0,
         tags:[...new Set(rows.flatMap(x => Array.isArray(x.tags) ? x.tags : []))],

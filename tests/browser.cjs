@@ -191,6 +191,15 @@ async function screenshot(name) {
   await evaluate('document.querySelector("#unknown-form").requestSubmit()');
   assert.match(await evaluate('document.querySelector("#scan-modal-body img").getAttribute("src")'), /monster-ultra-white.webp$/);
   await click('#scan-confirm');
+  await click('[data-view="vault"]');
+  assert.equal(await evaluate(`document.querySelector('.can-card[data-ean="1234567890123"] .can-img-wrap .can-review-badge').textContent`),'Wird geprüft');
+  await click('.can-card[data-ean="1234567890123"]');
+  assert.equal(await evaluate('document.querySelector("#submit-barcode")'),null);
+  assert.equal(await evaluate('document.querySelector("#barcode-review-message")'),null);
+  await click('[data-close="modal-detail"]');
+  await evaluate(`window.MonsterSharedBarcodes['01234567890123']='ultra-white';window.dispatchEvent(new CustomEvent('monster:catalog'));`);
+  assert.equal(await evaluate(`document.querySelector('.can-card[data-ean="1234567890123"] .can-review-badge')`),null);
+  await click('[data-view="scan"]');
   await cdp('Page.reload');
   await until('!!window.MonsterDB && !!document.querySelector("#manual-form")');
   await input('#manual-ean', '1234567890123');

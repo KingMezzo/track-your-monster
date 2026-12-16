@@ -141,13 +141,20 @@ Das frühere Update muss bereits eingerichtet sein. Das folgende Update benötig
 
 ### Einen Vorschlag prüfen
 
-1. Ein angemeldeter Nutzer öffnet die gescannte Dose in der Sammlung und drückt **Zur Prüfung einreichen**. Übertragen werden nur Barcode und gewählte Sorte; keine Notizen oder Trinkmengen.
+1. Sobald ein angemeldeter Nutzer eine unbekannte gescannte Dose einer Sorte zuordnet und zur Sammlung hinzufügt, sendet die App die Zuordnung automatisch. Übertragen werden Barcode und gewählte Sorte; keine Notizen oder Trinkmengen. Ohne Anmeldung oder Verbindung bleibt sie lokal und wird nach Anmeldung beziehungsweise Wiederverbindung nachgereicht. Über dem Dosenbild steht **Wird geprüft**.
 2. Öffne im PocketBase-Dashboard `barcode_reviews` und filtere nach `status = pending`.
 3. Prüfe Barcode und `catalogId` gegen eine verlässliche Produktquelle. `owner` und `barcode` nicht verändern. Bei falscher Sorte ablehnen, statt einen fremden Vorschlag auf Verdacht umzuschreiben.
 4. Setze `status` auf `approved` und speichere. Der neue Hook trägt die Zuordnung automatisch in `catalog_barcodes` ein. Bei Konflikten mit einer bestehenden Zuordnung erscheint ein Fehler; diesen zuerst klären.
 5. Zum Ablehnen `status = rejected` setzen und speichern. Der persönliche Sammlungseintrag bleibt erhalten, zählt aber für dieses Konto nicht zur Wertung.
-6. Die App neu starten, damit sie den Katalog und Freundesdaten aktualisiert. Eine bestätigte Zuordnung zählt anschließend für Liga und Abzeichen. Bekannte zentrale Barcodes werden bei angemeldeten Konten automatisch privat zur Wertung registriert; unbekannte Barcodes werden nur per Button eingereicht.
+6. Die App neu starten, damit sie den Katalog und Freundesdaten aktualisiert. Eine bestätigte Zuordnung zählt anschließend für Liga und Abzeichen. Bekannte zentrale Barcodes werden bei angemeldeten Konten automatisch privat zur Wertung registriert; auch unbekannte Zuordnungen werden automatisch eingereicht. Nach Bestätigung verschwindet das Badge beim nächsten Katalogupdate. Der Barcode wird künftig direkt erkannt.
 
 **Geänderte Wertung:** Ein alter Eintrag nur aus dem Katalog hat keinen Barcode-Nachweis und zählt jetzt nicht mehr. Die Sorte bleibt in der persönlichen Sammlung. Ein Scan beziehungsweise eine Barcode-Eingabe mit zentral bekannter Zuordnung ist für die Wertung erforderlich. Mengen und Trinkverlauf zählen weiterhin nicht. Bestätigt ist die Zuordnung des Barcodes zur Sorte, kein Besitz oder Konsum.
 
 **Animation:** Beim ersten Start nach diesem Update werden schon erfüllte Abzeichen ohne Animation übernommen. Neu erreichte Abzeichen erscheinen danach einzeln in einem schließbaren Dialog. Bei reduzierter Bewegung entfällt die Bewegung. Fällt eine Bedingung weg, verschwindet das Abzeichen; beim erneuten Erreichen darf die Animation wieder erscheinen. Der Anzeigestand wird pro Konto und Gerät gespeichert, nicht als dauerhafte Errungenschaft.
+
+
+### Update: automatische Einreichung und Status am Bild
+
+Für diese Vereinfachung ist keine neue Migration nötig. In FileBrowser die aktuelle `backend/pb_hooks/friends-lib.js` nach `/mnt/ssd/track-your-monster/pb_hooks/friends-lib.js` hochladen und ersetzen. Den bestehenden PocketBase-Container in Arcane neu starten. Anschließend die aktualisierten Frontend-Dateien gemeinsam veröffentlichen.
+
+Bereits gescannte Barcodes bleiben beim Zusammenführen gleicher Sorten erhalten. Die manuelle Einsendung entfällt. Unbekannte Zuordnungen werden automatisch übermittelt; bekannte zentrale Zuordnungen landen direkt mit Status `approved` in der privaten Erfassung. Unter Freundesliga entfällt die bisherige Beschreibung der Gesamtwertung.

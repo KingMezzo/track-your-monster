@@ -2,21 +2,22 @@ const test=require('node:test'),assert=require('node:assert/strict'),vm=require(
 const code=fs.readFileSync(path.join(__dirname,'../friends.js'),'utf8');
 const id='aaaaaaaaaaaaaaa',source='aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa';
 const row={key:'catalog:original',catalogId:'original',name:'Original',rating:4,tags:['Fruchtig']};
-function setup({publication,consented=false}={}){
+function setup({publication,consented=false,barcodes=[]}={}){
   const events={},timers=new Map(),storage=new Map([['monsterTracker.publishDevice.v1',source]]),calls=[];
   if(consented)storage.set('monsterTracker.publishConsent.v1',JSON.stringify({['https://private.test:'+id]:true}));
-  let entries=[row],fail=false,delay=null;
+  let entries=[row],fail=false,delay=null;const reviews=[];
   let pub=publication||{revision:0,source:'',shared:false,shareReviews:false,entries:[]};
-  const data=()=>structuredClone({self:{id},friends:[],incoming:[],outgoing:[],blocks:[],publication:pub});
+  const data=()=>structuredClone({barcodeReviews:reviews,self:{id},friends:[],incoming:[],outgoing:[],blocks:[],publication:pub});
   const account={state:{phase:'ready',member:{id}},refresh:async()=>{},social:async body=>{
     calls.push(body);
     if(delay)return delay;
     if(fail)throw {kind:'network'};
     if(!body)return data();
+    if(body.action==='barcode-submit'){reviews.push({...body,barcode:body.barcode.padStart(14,'0'),status:'pending'});return {status:'pending'};}
     if(body.action==='publish'){pub={revision:pub.revision+1,source:body.source,shared:true,shareReviews:body.shareReviews,entries:body.entries};return {publication:structuredClone(pub)};}
     if(body.action==='revoke'){pub={...pub,shared:false,source:'',entries:[],revision:pub.revision+1};return {publication:structuredClone(pub)};}
   }};
-  const window={MonsterConfig:{apiBase:'https://private.test'},MonsterAccount:account,MonsterCollection:{sharedEntries:()=>structuredClone(entries)},dispatchEvent(){},addEventListener:(name,fn)=>events[name]=fn};
+  const window={MonsterConfig:{apiBase:'https://private.test'},MonsterAccount:account,MonsterCollection:{barcodeEntries:()=>barcodes,sharedEntries:()=>structuredClone(entries)},dispatchEvent(){},addEventListener:(name,fn)=>events[name]=fn};
   let timer=0;
   vm.runInNewContext(code,{window,document:{addEventListener(){},hidden:false},crypto:{randomUUID:()=>source},CustomEvent:class{},localStorage:{getItem:k=>storage.get(k)||null,setItem:(k,v)=>storage.set(k,v)},setTimeout:fn=>{timers.set(++timer,fn);return timer;},clearTimeout:n=>timers.delete(n)});
   const flush=async()=>{for(let i=0;i<20;i++)await Promise.resolve();};
@@ -51,4 +52,15 @@ test('logging out clears data and discards a late server response',async()=>{
   const s=setup();await s.login();let resolve;s.delay=new Promise(r=>resolve=r);const load=s.api.load();
   s.account.state={phase:'guest',member:null};s.events['monster:account']();resolve(s.data);await load;
   assert.equal(s.api.state.phase,'guest');assert.equal(s.api.state.data,null);
+});
+
+test('unknown scanned assignments submit automatically, retry after reconnect, and never publish a collection',async()=>{
+ const codes=[],s=setup({barcodes:codes});
+ await s.login();s.fail=true;codes.push({barcode:'12345678',catalogId:'original'});
+ s.events['monster:barcode']();await s.flush();
+ s.fail=false;s.events.online();await s.flush();await s.tick();
+ assert.equal(s.calls.filter(x=>x?.action==='barcode-submit').length,2);
+ assert.equal(s.calls.filter(x=>x?.action==='publish').length,0);
+ s.events['monster:barcode']();await s.flush();
+ assert.equal(s.calls.filter(x=>x?.action==='barcode-submit').length,2);
 });

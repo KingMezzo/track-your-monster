@@ -132,9 +132,12 @@ function act(app,id,body) {
     if(typeof body.barcode!=="string" || !/^(?:\d{8}|\d{12,14})$/.test(body.barcode) || typeof body.catalogId!=="string" || !find(app,"catalog_products","catalogId = {:id}",{id:body.catalogId}).length)throw new BadRequestError("Ungültiger Barcode oder Sorte.");
     const barcode=body.barcode.padStart(14,"0");
     let r=find(app,"barcode_reviews","owner = {:id} && barcode = {:barcode}",{id,barcode})[0];
-    if(r)return {status:r.getString("status")};
+    if(r && r.getString("catalogId")===body.catalogId)return {status:r.getString("status")};
+    const known=find(app,"catalog_barcodes","barcode = {:barcode}",{barcode})[0];
+    const confirmed=known && app.findRecordById("catalog_products",known.getString("product")).getString("catalogId")===body.catalogId;
+    if(r){r.load({catalogId:body.catalogId,status:confirmed?"approved":"pending"});app.save(r);return {status:r.getString("status")};}
     if(find(app,"barcode_reviews","owner = {:id}",{id}).length>=500)throw new BadRequestError("Zu viele Einreichungen.");
-    r=create(app,"barcode_reviews",{owner:id,barcode,catalogId:body.catalogId,status:"pending"});return {status:"pending"};
+    r=create(app,"barcode_reviews",{owner:id,barcode,catalogId:body.catalogId,status:confirmed?"approved":"pending"});return {status:r.getString("status")};
   }
   if(action==="lookup")return lookup(app,id,body.code);
   if(action==="view") {
