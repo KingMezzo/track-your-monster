@@ -3,7 +3,7 @@ const fs=require('node:fs'),path=require('node:path'),os=require('node:os'),net=
 const {spawn}=require('node:child_process');const assert=require('node:assert/strict');
 const root=path.resolve(__dirname,'..'), temp=fs.mkdtempSync(path.join(os.tmpdir(),'tym-friends-'));
 const hooks=path.join(temp,'hooks'), migrations=path.join(temp,'migrations');fs.mkdirSync(hooks);fs.mkdirSync(migrations);
-for(const name of ['friends.pb.js','friends-lib.js'])fs.copyFileSync(path.join(root,'pb_hooks',name),path.join(hooks,name));
+for(const name of ['friends.pb.js','friends-lib.js','barcode-reviews.pb.js'])fs.copyFileSync(path.join(root,'pb_hooks',name),path.join(hooks,name));
 fs.writeFileSync(path.join(hooks,'rollback.pb.js'),`onRecordDelete(e=>{if(e.record.getBool('blockDeletion'))throw new Error('test rollback');return e.next();},'member_preferences');`);
 const schema=JSON.parse(fs.readFileSync(path.join(root,'schema/friends.json'),'utf8'));
 const importSchema=structuredClone(schema);
@@ -13,6 +13,7 @@ assert.equal(new Set(importSchema.map(c=>c.id)).size,importSchema.length);
 for(const c of importSchema)assert.equal(new Set(c.fields.map(f=>f.id)).size,c.fields.length);
 // The isolated base schema includes the existing social tables before feature migration.
 fs.copyFileSync(path.join(root,'pb_migrations','1797400000_social_features.js'),path.join(migrations,'1797400000_social_features.js'));
+fs.copyFileSync(path.join(root,'pb_migrations','1797500000_barcode_reviews.js'),path.join(migrations,'1797500000_barcode_reviews.js'));
 // Preserve migrated fields when exercising the repeatable Dashboard import below.
 const profileSchema=importSchema.find(c=>c.name==='friend_profiles');
 profileSchema.fields.push({id:'boolsharemedals',name:'shareAchievements',type:'bool'},{id:'boolleagueon01',name:'leagueEnabled',type:'bool'});
@@ -22,6 +23,7 @@ schema.unshift(
   {name:'member_profiles',type:'base',fields:[text('owner',15,true),text('displayName',32),text('avatar',40),text('favoriteCatalogId')]},
   {name:'member_preferences',type:'base',fields:[text('owner',15,true),{name:'shareCollection',type:'bool'},{name:'shareReviews',type:'bool'},{name:'blockDeletion',type:'bool'}]},
   {name:'catalog_products',type:'base',fields:[text('catalogId'),text('name')]},
+  {name:'catalog_barcodes',type:'base',fields:[text('barcode'),text('product'),text('source')]},
   {name:'registration_codes',type:'base',fields:[text('usedBy'),text('code')]}
 );
 fs.writeFileSync(path.join(migrations,'1700000000_test.js'),`migrate(app=>{
@@ -82,6 +84,13 @@ const social=(token,body,status)=>call('/api/tym/friends',token,body,status);
   assert.deepEqual((await social(a)).league,[],'league requires opt in');
   await social(b,{action:'social-settings',shareAchievements:false,leagueEnabled:true},400);
   await social(a,{action:'social-settings',shareAchievements:true,leagueEnabled:true});
+  await social(a,{action:'barcode-submit',barcode:'12345678',catalogId:'original'});
+  assert.deepEqual((await social(b,{action:'view',target:aid})).achievements,[],'pending codes do not earn medals');
+  const review=(await call('/api/collections/barcode_reviews/records',admin.token)).items[0];
+  await call('/api/collections/barcode_reviews/records',c,undefined,403);
+  const approval=await fetch(base+'/api/collections/barcode_reviews/records/'+review.id,{method:'PATCH',headers:{Authorization:admin.token,'Content-Type':'application/json'},body:JSON.stringify({status:'approved'})});assert.equal(approval.status,200,await approval.text());
+  assert.equal((await call('/api/collections/catalog_barcodes/records',admin.token)).items[0].barcode,'00000012345678');
+  await social(b,{action:'barcode-submit',barcode:'12345678',catalogId:'original'});
   const awarded=await social(b,{action:'view',target:aid});assert.equal(awarded.achievements[0].slug,'first-find');
   await call('/api/collections/achievement_definitions/records',c,undefined,403);
   const product=(await call('/api/collections/catalog_products/records',admin.token)).items[0];

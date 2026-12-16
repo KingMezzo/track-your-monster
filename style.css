@@ -542,3 +542,10 @@ button.vending-slot:focus-visible {outline:2px solid var(--neon);outline-offset:
 .vending-tray {min-height:24px;border:5px solid #222831;box-shadow:inset 0 8px 12px #000;flex:1;background:#080b0f}
 @media(max-width:540px){.vending-body {grid-template-columns:1fr}.vending-touch {display:block}.vending-filters {grid-template-columns:repeat(3,minmax(0,1fr))}.vending-filters button {font-size:.75rem;gap:4px}.vending-reader {display:none}}
 @media(prefers-reduced-motion:reduce){.medal-earned:hover .medal-symbol,.medal-earned:focus-within .medal-symbol {animation:none}}
+
+.award-dialog {max-width:min(360px,90vw);border:2px solid currentColor;border-radius:24px;padding:32px;text-align:center;background:var(--surface);color:var(--text)}
+.award-dialog::backdrop {background:#000b;backdrop-filter:blur(5px)}
+.award-symbol {display:block;font-size:80px;text-shadow:0 0 30px currentColor;animation:award-reveal .8s ease-out}
+.award-dialog.rarity-bombastic .award-symbol {color:#8ce45d}.award-dialog.rarity-legendary .award-symbol {color:#f3cd52}
+@keyframes award-reveal {from{transform:scale(.3) rotateY(160deg);opacity:0}to{transform:scale(1);opacity:1}}
+@media(prefers-reduced-motion:reduce){.award-symbol{animation:none}}
