@@ -160,6 +160,7 @@
 
   /* ---------- Aktionen ---------- */
   function addCan(ean, product) {
+    if (!/^(?:\d{8}|\d{12,14})$/.test(ean)) return;
     state.custom[ean] = product;
     const identity = collectionIdentity(ean);
     const target = Object.keys(state.cans).find(key => collectionIdentity(key) === identity) || ean;
@@ -265,7 +266,7 @@
         '<span class="catalog-card-top"><span>' + esc(p.line) + '</span>' +
         (tried.has(p.id) ? '<span class="tried-label">✓ Probiert</span>' : '<span class="untried-label">Noch offen</span>') + '</span>' +
         '<span class="catalog-image"><img src="' + esc(p.image) + '" alt="Monster ' + esc(p.sub) + ' Dose" loading="lazy" data-ean="' + esc(p.ean) + '"></span>' +
-        '<span class="catalog-card-bottom"><span class="catalog-card-name">' + esc(p.sub) + '</span><span class="card-plus" aria-hidden="true">+</span></span>' +
+        rarityLabel(p) + '<span class="catalog-card-bottom"><span class="catalog-card-name">' + esc(p.sub) + '</span><span class="card-plus" aria-hidden="true">&#8599;</span></span>' +
       '</button>'
     ).join("");
   }
@@ -296,7 +297,7 @@
           '<span class="can-count">×' + c.count + '</span>' +
           '<div class="can-img-wrap"><img src="' + esc(imageSrc(p)) + '" alt="" loading="lazy" data-ean="' + esc(ean) + '"></div>' +
           '<div class="can-name">' + esc(p.name) + (p.sub ? '<br><span style="color:var(--muted);font-weight:600">' + esc(p.sub) + '</span>' : '') + '</div>' +
-          '<div class="can-meta"><span>' + (+p.mg || 0) + ' mg / Dose</span><span class="can-stars">' + stars + '</span></div>' +
+          rarityLabel(p) + '<div class="can-meta"><span>' + (+p.mg || 0) + ' mg / Dose</span><span class="can-stars">' + stars + '</span></div>' +
           '<div class="can-controls">' +
             '<button class="round-btn" type="button" data-act="minus" data-ean="' + esc(ean) + '" aria-label="Eine Dose weniger">−</button>' +
             '<span class="can-mg">' + (c.count * (+p.mg || 0)) + ' mg</span>' +
@@ -407,6 +408,17 @@
     if (id === "modal-detail") detailEan = null;
   }
 
+  function rarityLabel(product) {
+    const value = MonsterDB.catalogFor(product)?.rarity || product.rarity || "";
+    const labels = {common:"Gewöhnlich",bombastic:"Bombastisch",legendary:"Toxisch legendär"};
+    return '<span class="rarity rarity-' + (labels[value] ? value : 'unset') + '">' + (labels[value] || 'Nicht eingestuft') + '</span>';
+  }
+  function openCatalogModal(product) {
+    $("#scan-modal-body").innerHTML = '<div class="modal-hero"><img src="' + esc(imageSrc(product)) + '" alt=""><div class="name" id="scan-modal-title">' + esc(product.sub) + '</div>' + rarityLabel(product) + '</div><p class="hint">Zum Erfassen den Barcode der Dose scannen oder eingeben.</p><button type="button" class="btn btn-neon" id="catalog-to-scan">Barcode erfassen</button>';
+    $("#catalog-to-scan").addEventListener("click", () => { closeModal("modal-scan"); showView("scan"); $("#manual-ean").focus(); });
+    openModal("modal-scan");
+  }
+
   /* Scan-Ergebnis */
   function openScanModal(product) {
     const total = todayTotal();
@@ -420,7 +432,7 @@
       '<div class="modal-hero" style="--accent:' + esc(accentOf(product)) + '">' +
         '<img src="' + esc(imageSrc(product)) + '" alt="" data-ean="' + esc(product.ean) + '">' +
         '<div class="name" id="scan-modal-title">' + esc(product.name) + '</div>' +
-        (product.sub ? '<div class="sub">' + esc(product.sub) + '</div>' : '') +
+        (product.sub ? '<div class="sub">' + esc(product.sub) + '</div>' : '') + rarityLabel(product) +
       '</div>' +
       (!String(product.ean).startsWith("catalog:") ? '<label class="label" for="scan-catalog">Sorte / Dosenbild zuordnen</label><select id="scan-catalog" class="input w-full">' + catalogOptions(item && item.id) + '</select>' : '') +
       '<label class="label mt-3" for="scan-mg">Koffein (mg pro Dose)</label><input id="scan-mg" class="input w-full" type="number" min="0" max="500" value="' + (+product.mg || 0) + '">' +
@@ -508,7 +520,7 @@
       '<div class="modal-hero" style="--accent:' + esc(accentOf(p)) + '">' +
         '<img src="' + esc(imageSrc(p)) + '" alt="" data-ean="' + esc(ean) + '">' +
         '<div class="name" id="detail-name">' + esc(p.name) + '</div>' +
-        (p.sub ? '<div class="sub">' + esc(p.sub) + '</div>' : '') +
+        (p.sub ? '<div class="sub">' + esc(p.sub) + '</div>' : '') + rarityLabel(p) +
         '<span class="count-pill">×' + c.count + ' getrunken</span>' +
       '</div>' +
       '<div class="stat-row">' +
@@ -707,7 +719,7 @@
     });
     $("#catalog-grid").addEventListener("click", e => {
       const card = e.target.closest("[data-catalog]");
-      if (card) openScanModal(MonsterDB.byId(card.dataset.catalog));
+      if (card) openCatalogModal(MonsterDB.byId(card.dataset.catalog));
     });
     bindImgFallback($("#catalog-grid"));
 
@@ -730,7 +742,7 @@
       const btn = e.target.closest("[data-act]");
       if (btn) {
         e.stopPropagation();
-        if (btn.dataset.act === "plus") addCan(btn.dataset.ean, getProduct(btn.dataset.ean));
+        if (btn.dataset.act === "plus") { showView("scan"); $("#manual-ean").focus(); }
         else removeCan(btn.dataset.ean);
         return;
       }

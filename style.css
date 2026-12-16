@@ -517,3 +517,28 @@ textarea.input { width: 100%; resize: vertical; min-height: 100px; line-height: 
   .app-header .brand-mark { width:20px; gap:3px; }
   .app-header .chip { font-size:.75rem; padding:8px; }
 }
+
+/* Collection rarity, profile medals and vending touch panel. */
+.rarity {display:inline-block;font-size:.72rem;padding:4px 8px;border:1px solid currentColor;border-radius:20px;margin:6px 0;color:#aeb6bf}
+.rarity-bombastic {color:#8ce45d}.rarity-legendary {color:#f3cd52}.rarity-unset {color:var(--muted)}
+.medal-grid {display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:12px;margin:16px 0}
+.medal-card {display:flex;flex-direction:column;align-items:center;text-align:center;padding:16px 10px;border:1px solid currentColor;border-radius:16px;background:var(--surface-2)}
+.medal-card p {font-size:.8rem;margin:8px 0}.medal-locked {opacity:.5;filter:grayscale(1)}
+.medal-symbol {display:grid;place-items:center;width:60px;height:60px;border:3px double currentColor;border-radius:50%;font-size:30px;margin-bottom:12px;box-shadow:0 0 18px #ffffff12}
+.medal-earned:hover .medal-symbol,.medal-earned:focus-within .medal-symbol {animation:medal-glint .7s ease}
+@keyframes medal-glint {50%{transform:rotateY(30deg) scale(1.08);filter:brightness(1.6)}}
+.league-list {list-style:none;padding:0}.league-list li {display:flex;align-items:center;gap:12px;padding:12px 0;border-bottom:1px solid var(--border)}
+.league-list .profile-picture {width:40px;height:46px;flex-shrink:0;margin:0}.league-list li>span:last-child {margin-left:auto;font-size:.8rem}.league-rank {font-size:1.3rem;font-weight:800}
+.vending-machine {border-color:#626c77;box-shadow:inset 0 0 0 3px #ffffff10,0 12px 30px #0005}
+.vending-power {color:var(--neon);font-size:.65rem;letter-spacing:1px}.vending-marquee h2 {font-size:1rem}
+.vending-body {display:grid;grid-template-columns:minmax(0,1fr) 150px;gap:16px;align-items:start}
+.vending-glass {box-shadow:inset 3px 0 8px #9cff6060,inset -3px 0 8px #9cff6060,inset 0 0 30px #0008;min-height:220px}
+.vending-touch {padding:12px;border:2px solid #49515c;border-radius:12px;background:#0d141b;color:#dfeadf;box-shadow:inset 0 0 14px #000}
+.vending-filters {display:grid;gap:8px}.vending-filters button {display:flex;justify-content:space-between;white-space:normal;text-align:left;width:100%;margin:0}
+.vending-display {font-size:.8rem;border:1px solid #67994e;padding:10px;margin-top:16px;min-height:100px;border-radius:6px;background:#172b20;color:#d6edca;overflow-wrap:anywhere}
+.vending-display p {margin:8px 0}.vending-reader {display:block;text-align:center;font-size:32px;color:#8ab2c2;margin-top:12px}
+button.vending-slot {font:inherit;color:inherit;cursor:pointer;background:transparent;border:0;border-bottom:4px solid #5b626a;position:relative;text-align:center;min-width:0}
+button.vending-slot:focus-visible {outline:2px solid var(--neon);outline-offset:2px}.slot-selected {box-shadow:inset 0 0 16px #a5d83c55}.slot-code {display:block;font:10px monospace;color:var(--muted)}
+.vending-tray {min-height:24px;border:5px solid #222831;box-shadow:inset 0 8px 12px #000;flex:1;background:#080b0f}
+@media(max-width:540px){.vending-body {grid-template-columns:1fr}.vending-touch {display:block}.vending-filters {grid-template-columns:repeat(3,minmax(0,1fr))}.vending-filters button {font-size:.75rem;gap:4px}.vending-reader {display:none}}
+@media(prefers-reduced-motion:reduce){.medal-earned:hover .medal-symbol,.medal-earned:focus-within .medal-symbol {animation:none}}
