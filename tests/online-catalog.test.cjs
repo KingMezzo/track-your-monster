@@ -96,3 +96,15 @@ test('duplicate IDs and conflicting barcode spellings reject the whole snapshot'
     assert.equal(s.online.hasSnapshot, false);
   }
 });
+
+test('rarity is refreshed from the database and unknown values reject the snapshot', async () => {
+  const data = payload();
+  data.products[0].rarity = 'legendary';
+  const valid = setup(data);
+  await valid.online.start();
+  assert.equal(valid.db.byId(data.products[0].id).rarity, 'legendary');
+  data.products[0].rarity = 'untrusted-class';
+  const invalid = setup(data);
+  await invalid.online.start();
+  assert.equal(invalid.online.hasSnapshot, false);
+});

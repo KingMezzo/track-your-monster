@@ -6,8 +6,10 @@ module.exports = async function installAccountFlow({socket,cdp,evaluate,until,cl
   const other={id:'ccccccccccccccc',displayName:'Alex & <Freund>',avatar:'star',favoriteCatalogId:'original'};
   const peerSettings={reviews:true};
   let publication={revision:0,source:'',shared:false,shareReviews:false,entries:[],publishedAt:''};
+  let settings={shareAchievements:false,leagueEnabled:false};
+  const achievementDefinitions=[{slug:'first-find',title:'Erster Fund',description:'Eine Sorte dokumentiert',symbol:'*',rule:'collection_count',threshold:1}];
   let relation='incoming', ownName='', ownAvatar='can', ownFavorite='';
-  const socialState=()=>({self:{id,displayName:ownName||username,avatar:ownAvatar,favoriteCatalogId:ownFavorite},code:'ABCDEFGHIJKLMNOP',publication,
+  const socialState=()=>({settings,achievementDefinitions,league:settings.leagueEnabled && publication.shared?[{id,displayName:ownName||username,favoriteCatalogId:ownFavorite,varieties:2,rank:1}]:[],self:{id,displayName:ownName||username,avatar:ownAvatar,favoriteCatalogId:ownFavorite},code:'ABCDEFGHIJKLMNOP',publication,
     friends:relation==='accepted' && peerSettings.available!==false?[{...other,shared:true,publishedAt:'2026-12-13T10:00:00Z'}]:[],incoming:relation==='incoming'?[other]:[],outgoing:relation==='outgoing'?[other]:[],blocks:relation==='blocked'?[other]:[]});
   socket.addEventListener('message',async event=>{
     const message=JSON.parse(event.data);
@@ -34,6 +36,7 @@ module.exports = async function installAccountFlow({socket,cdp,evaluate,until,cl
       }else if(request.method==='GET')data=socialState();
       else if(body.action==='lookup')data={person:other,relationship:relation==='accepted'?'accepted':relation==='none'?'none':'pending',direction:relation};
       else if(body.action==='view')data={person:other,publication:{shared:true,shareReviews:peerSettings.reviews,publishedAt:'2026-12-13T10:00:00Z',entries:[{key:'catalog:original',catalogId:'original',name:'Original',rating:5,tags:['Fruchtig']},{key:'catalog:mango-loco',catalogId:'mango-loco',name:'Mango Loco',rating:0,tags:[]},{key:'custom:other',catalogId:'',name:'Eigene Sorte',rating:3,tags:[]}].map(x=>peerSettings.reviews?x:{key:x.key,catalogId:x.catalogId,name:x.name})}};
+      else if(body.action==='social-settings'){settings={shareAchievements:body.shareAchievements,leagueEnabled:body.leagueEnabled};data={saved:true};}
       else if(body.action==='profile'){ownName=body.displayName;ownAvatar=body.avatar;ownFavorite=body.favoriteCatalogId;data={saved:true};}
       else if(body.action==='publish'){publication={...body,shared:true,revision:body.revision+1,publishedAt:'2026-12-13T10:00:00Z'};data={publication};}
       else if(body.action==='revoke'){publication={revision:publication.revision+1,source:'',shared:false,shareReviews:false,entries:[],publishedAt:''};data={publication};}

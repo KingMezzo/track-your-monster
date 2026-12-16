@@ -23,6 +23,7 @@
     const ids = new Set();
     for (const p of value.products) {
       if (!p || typeof p.id !== "string" || !/^[a-z0-9-]{1,100}$/.test(p.id) || ids.has(p.id) ||
+          (p.rarity !== undefined && !["", "common", "bombastic", "legendary"].includes(p.rarity)) ||
           typeof p.name !== "string" || typeof p.sub !== "string" ||
           typeof p.line !== "string" || typeof p.active !== "boolean" ||
           !/^#[0-9a-f]{3,8}$/i.test(p.accent) || !Array.isArray(p.aliases) ||

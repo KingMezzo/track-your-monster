@@ -153,9 +153,15 @@ async function screenshot(name) {
   await click('[data-line="Alle"]');
   await click('[data-catalog="mango-loco"]');
   assert.match(await evaluate('document.querySelector("#scan-modal-body img").getAttribute("src")'), /monster-mango-loco.webp$/);
+  assert.equal(await evaluate('document.querySelector("#scan-confirm")'), null, 'catalog is read-only');
+  await click('#catalog-to-scan');
+  await input('#manual-ean','5060517888510');
+  await evaluate('document.querySelector("#manual-form").requestSubmit()');
+  await until('!!document.querySelector("#scan-confirm")');
   await input('#scan-mg', '155');
   await click('#scan-confirm');
   assert.equal(await evaluate('JSON.parse(localStorage.getItem("monsterTracker.v1")).log[0].mg'), 155);
+  await click('[data-view="catalog"]');
   assert.equal(await evaluate('document.querySelector("#catalog-tried").textContent'), '1 / 32');
   await input('#catalog-status', 'tried', 'change');
   assert.equal(await evaluate('document.querySelectorAll(".catalog-card").length'), 1);

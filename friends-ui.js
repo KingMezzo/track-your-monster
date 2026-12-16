@@ -21,7 +21,7 @@
       if (!entries.length) return '<p class="hint">Keine Sorten in diesem Stand.</p>';
       return `<div class="shared-grid">${entries.map(x => {
         const p = window.MonsterDB.byId(x.catalogId);
-        return `<article class="shared-card">${p ? `<img src="${esc(window.MonsterDB.localImage(p))}" alt="" loading="lazy">` : '<div class="custom-product-label">Eigene Sorte</div>'}<h3>${esc(x.name)}</h3>${reviews ? `<p>${x.rating ? "★".repeat(x.rating) + "☆".repeat(5 - x.rating) : "Noch keine Bewertung"}</p>${x.tags?.length ? `<p class="hint">${esc(x.tags.join(" · "))}</p>` : ""}` : ""}</article>`;
+        return `<article class="shared-card">${p ? `<img src="${esc(window.MonsterDB.localImage(p))}" alt="" loading="lazy">` : '<div class="custom-product-label">Eigene Sorte</div>'}<h3>${esc(p?.sub || x.name)}</h3>${rarity(p)}${reviews ? `<p>${x.rating ? "★".repeat(x.rating) + "☆".repeat(5 - x.rating) : "Noch keine Bewertung"}</p>${x.tags?.length ? `<p class="hint">${esc(x.tags.join(" · "))}</p>` : ""}` : ""}</article>`;
       }).join("")}</div>`;
     }
 
@@ -37,27 +37,43 @@
       return d.outgoing.length ? `<details class="outgoing-requests"><summary>Gesendete Anfragen (${d.outgoing.length})</summary>${people(d.outgoing, "outgoing")}</details>` : "";
     }
 
+    let compareFilter="common", selectedCan="";
     function comparison() {
-      const local = window.MonsterCollection.sharedEntries(), publication = detail.publication;
-      if (!publication?.shared) return '<p class="hint">Sammlung nicht freigegeben.</p>';
-      const remote = publication.entries;
-      const mine = new Map(local.filter(x => x.catalogId).map(x => [x.catalogId, x]));
-      const theirs = new Set(remote.filter(x => x.catalogId).map(x => x.catalogId));
-      const common = remote.filter(x => x.catalogId && mine.has(x.catalogId));
-      const sort = rows => rows.slice().sort((a,b)=>a.name.localeCompare(b.name,"de"));
-      const onlyMe = sort(local.filter(x => !x.catalogId || !theirs.has(x.catalogId)));
-      const onlyThem = sort(remote.filter(x => !x.catalogId || !mine.has(x.catalogId)));
-      const picture = x => {
-        const p = window.MonsterDB.byId(x.catalogId);
-        return p ? `<img src="${esc(window.MonsterDB.localImage(p))}" alt="" loading="lazy">` : `<span class="compare-product-placeholder" aria-hidden="true">${esc(Array.from(x.name).slice(0,2).join("").toUpperCase())}</span>`;
-      };
-      const score = (rating, shared, owner, who) => `<span class="compare-score compare-score-${who}" title="${esc(owner)}: ${shared ? rating ? rating + ' / 5' : 'Unbewertet' : 'Bewertung privat'}"><span class="compare-score-owner">${esc(owner)}</span><span class="compare-score-value">${shared ? rating ? `<span aria-hidden="true">★</span> ${rating}/5` : 'Unbewertet' : `${icon("lock")} Privat<span class="sr-only"> – Bewertung privat</span>`}</span></span>`;
-      const exclusive = (rows, label, shared, who) => `<section class="comparison-person comparison-person-${who}"><div class="comparison-section-heading"><h2>${esc(label)}</h2><span class="comparison-count">${rows.length}</span></div>${rows.length ? `<div class="comparison-singles">${rows.map(x=>`<article class="comparison-can"><div class="comparison-can-image">${picture(x)}</div><h3>${esc(x.name)}</h3>${score(x.rating,shared,who==='me'?'Du':detail.person.displayName,who)}</article>`).join("")}</div>` : '<p class="comparison-none">Keine</p>'}</section>`;
-      return `<div class="comparison-visual"><div class="comparison-owners"><span class="comparison-owner owner-me">Du</span><span class="comparison-owner owner-them">${esc(detail.person.displayName)}</span></div><section class="vending-machine" aria-labelledby="vending-title"><div class="vending-marquee"><h2 id="vending-title">Gemeinsam</h2><span class="comparison-count" aria-label="${common.length} gemeinsame Sorten">${common.length}</span></div><div class="vending-glass">${common.length ? `<div class="vending-shelves">${sort(common).map(x=>`<article class="vending-slot"><div class="vending-can-image">${picture(x)}</div><h3>${esc(x.name)}</h3><div class="compare-scores">${score(mine.get(x.catalogId).rating,true,'Du','me')}${score(x.rating,publication.shareReviews,detail.person.displayName,'them')}</div></article>`).join("")}${Array.from({length:Math.max(0,3-common.length)},()=>'<div class="vending-slot vending-vacant" aria-hidden="true"><span></span></div>').join("")}</div>` : '<div class="vending-empty"><span class="empty-shelf" aria-hidden="true"></span><p>Noch keine gemeinsamen Sorten</p></div>'}</div><div class="vending-base" aria-hidden="true"><span class="vending-tray"></span><span class="vending-light"></span></div></section><div class="comparison-exclusive">${exclusive(onlyMe,'Nur bei dir',true,'me')}${exclusive(onlyThem,'Nur bei '+detail.person.displayName,publication.shareReviews,'them')}</div></div>`;
+      const publication=detail.publication;
+      if(!publication?.shared)return '<p class="hint">Sammlung nicht freigegeben.</p>';
+      const local=window.MonsterCollection.sharedEntries(),remote=publication.entries;
+      const mine=new Set(local.filter(x=>x.catalogId).map(x=>x.catalogId));
+      const theirs=new Set(remote.filter(x=>x.catalogId).map(x=>x.catalogId));
+      const groups={common:remote.filter(x=>x.catalogId && mine.has(x.catalogId)),me:local.filter(x=>!x.catalogId || !theirs.has(x.catalogId)),them:remote.filter(x=>!x.catalogId || !mine.has(x.catalogId))};
+      const labels={common:"Gemeinsam",me:"Nur ich",them:"Nur Freund"};
+      const rows=groups[compareFilter].slice().sort((a,b)=>a.name.localeCompare(b.name,"de"));
+      const selected=rows.find(x=>x.key===selectedCan);
+      return `<div class="comparison-visual"><div class="comparison-owners"><span class="comparison-owner owner-me">Du</span><span class="comparison-owner owner-them">${esc(detail.person.displayName)}</span></div><section class="vending-machine" aria-labelledby="vending-title"><div class="vending-marquee"><h2 id="vending-title">DOSENVERGLEICH</h2><span class="vending-power"><span aria-hidden="true">&#9679;</span> BEREIT</span></div><div class="vending-body"><div class="vending-glass"><div class="vending-shelves">${rows.map((x,i)=>{const product=window.MonsterDB.byId(x.catalogId);return `<button type="button" class="vending-slot ${selectedCan===x.key?'slot-selected':''}" data-social="select-can" data-id="${esc(x.key)}" aria-pressed="${selectedCan===x.key}"><span class="slot-code">${String(i+1).padStart(2,'0')}</span><span class="vending-can-image">${product?`<img src="${esc(window.MonsterDB.localImage(product))}" alt="" loading="lazy">`:'&#9670;'}</span><span>${esc(product?.sub || x.name)}</span></button>`;}).join("") || '<p class="vending-empty">Keine Sorten in diesem Fach.</p>'}</div></div><aside class="vending-touch"><p class="hint">SAMMLUNG WÄHLEN</p><div class="vending-filters" aria-label="Vergleich filtern">${Object.keys(labels).map(key=>`<button type="button" class="filter-btn ${compareFilter===key?'selected':''}" data-social="compare-filter" data-id="${key}" aria-pressed="${compareFilter===key}">${labels[key]} <span>${groups[key].length}</span></button>`).join("")}</div><div class="vending-display" aria-live="polite">${selected?`<strong>${esc(window.MonsterDB.byId(selected.catalogId)?.sub || selected.name)}</strong>${rarity(window.MonsterDB.byId(selected.catalogId))}${compareFilter==='me' || compareFilter==='common'?`<p>Du: ${local.find(x=>x.catalogId && x.catalogId===selected.catalogId || x.key===selected.key)?.rating || '\u2013'} / 5</p>`:''}${compareFilter!=='me'?`<p>${esc(detail.person.displayName)}: ${publication.shareReviews?(selected.rating || '\u2013')+' / 5':'Bewertung privat'}</p>`:''}`:'Tippe auf eine Dose für Details.'}</div><span class="vending-reader" aria-hidden="true">&#9648;</span></aside></div><div class="vending-base"><span class="vending-tray" aria-hidden="true"></span><span class="vending-light" aria-hidden="true"></span></div></section></div>`;
+    }
+    function rarity(product) {
+      const names={common:"Gewöhnlich",bombastic:"Bombastisch",legendary:"Toxisch legendär"},value=product?.rarity;
+      return `<span class="rarity rarity-${names[value]?value:'unset'}">${names[value] || 'Nicht eingestuft'}</span>`;
+    }
+    function medalCards(rules,rows=null) {
+      if(rules===null)return '<p class="hint">Abzeichen sind privat.</p>';
+      const ids=rows ? [...new Set(rows.map(x=>x.catalogId).filter(id=>window.MonsterDB.byId(id)))] : [];
+      return `<div class="medal-grid">${rules.map(rule=>{
+        const count=rule.rule==='collection_count'?ids.length:rule.rule==='rarity_count' && rule.rarity?ids.filter(id=>window.MonsterDB.byId(id)?.rarity===rule.rarity).length:0;
+        const unlocked=rows===null || count>=rule.threshold;
+        return `<article class="medal-card ${unlocked?'medal-earned':'medal-locked'} rarity-${['common','bombastic','legendary'].includes(rule.rarity)?rule.rarity:'common'}"><span class="medal-symbol" aria-hidden="true">${esc(rule.symbol || '\u25c6')}</span><strong>${esc(rule.title)}</strong><p>${esc(rule.description)}</p><small>${unlocked?'Freigeschaltet':Math.min(count,rule.threshold)+' / '+rule.threshold}</small></article>`;
+      }).join('') || '<p class="hint">Noch keine Abzeichen.</p>'}</div>`;
+    }
+    function socialFeatures(d) {
+      const settings=d.settings || {};
+      return `<section class="panel"><h2>Deine Abzeichen</h2>${medalCards(d.achievementDefinitions || [],window.MonsterCollection.sharedEntries())}<p class="hint">Freunde sehen Abzeichen nur bei geteilter Sammlung und aktivierter Sichtbarkeit.</p></section><section class="panel"><h2>Freundesfeatures</h2><form id="social-settings"><label class="sharing-setting"><span>Abzeichen für Freunde sichtbar</span><input type="checkbox" name="shareAchievements" ${settings.shareAchievements?'checked':''}></label><label class="sharing-setting"><span>An der dauerhaften Freundesliga teilnehmen</span><input type="checkbox" name="leagueEnabled" ${settings.leagueEnabled?'checked':''} ${!d.publication.shared?'disabled':''}></label>${!d.publication.shared?'<p class="hint">Für die Liga zuerst die Sammlung teilen.</p>':''}<button type="submit" class="btn btn-neon">Freundesfeatures speichern</button></form></section>`;
+    }
+    function league(d) {
+      if(!d.settings?.leagueEnabled || !d.publication.shared)return '<section class="panel"><h2>Freundesliga</h2><p class="hint">Aktiviere die Teilnahme in deinem Profil, sobald deine Sammlung geteilt ist.</p></section>';
+      return `<section class="panel"><h2>Freundesliga</h2><p class="hint">Dauerhafte Gesamtwertung · unterschiedliche dokumentierte Katalogsorten</p><ol class="league-list">${(d.league || []).map(x=>`<li><span class="league-rank">${x.rank}</span>${profileImage(x.favoriteCatalogId,x.displayName)}<strong>${esc(x.displayName)}${x.id===d.self.id?' (Du)':''}</strong><span>${varietyCount(x.varieties)}</span></li>`).join('')}</ol></section>`;
     }
 
     function friendsContent(d) {
-      if (view === "home") return `${d.incoming.length ? `<button type="button" class="request-link" data-social="requests"><span>${d.incoming.length === 1 ? "Eine neue Anfrage" : d.incoming.length + " neue Anfragen"}</span><span aria-hidden="true">→</span></button>` : ""}${d.friends.length ? people(d.friends, "friends") : '<div class="social-empty"><h2>Noch keine Freunde</h2><p class="hint">Füge einen Freund per Code hinzu oder teile deinen eigenen Code.</p></div>'}${outgoing(d)}`;
+      if (view === "home") return `${d.incoming.length ? `<button type="button" class="request-link" data-social="requests"><span>${d.incoming.length === 1 ? "Eine neue Anfrage" : d.incoming.length + " neue Anfragen"}</span><span aria-hidden="true">→</span></button>` : ""}${d.friends.length ? people(d.friends, "friends") : '<div class="social-empty"><h2>Noch keine Freunde</h2><p class="hint">Füge einen Freund per Code hinzu oder teile deinen eigenen Code.</p></div>'}${outgoing(d)}${league(d)}`;
       if (view === "requests") return `<h2>Eingegangen</h2>${d.incoming.length ? people(d.incoming, "incoming") : '<p class="hint">Keine offenen Anfragen.</p>'}${outgoing(d)}`;
       if (view === "add") return `<div class="social-options"><button type="button" class="option-row" data-social="code-entry"><span><strong>Code eingeben</strong><span class="hint">Einen Freund über seinen Code finden</span></span><span aria-hidden="true">→</span></button><button type="button" class="option-row" data-social="share-code"><span><strong>Eigenen Code teilen</strong><span class="hint">Deinen Freund einladen, dich hinzuzufügen</span></span><span aria-hidden="true">→</span></button></div>`;
       if (view === "code-entry") {
@@ -68,7 +84,7 @@
       if (view === "share-code") return `<div class="panel social-form-panel"><h2>Dein Freundescode</h2><p class="friend-code">${esc(d.code.match(/.{1,4}/g).join(" "))}</p><div class="social-toolbar">${button("Code kopieren", "copy", "", true)}${button("Link teilen", "share")}</div><p class="hint">Dein Freund kann den Code unter „Hinzufügen → Code eingeben“ nutzen.</p></div>`;
       if (view === "friend" && detail) {
         const p = detail.publication, favorite = window.MonsterDB.byId(detail.person.favoriteCatalogId);
-        return `<div class="friend-collection-header"><div><p class="hint">${esc(status(p))}</p>${favorite ? `<p class="hint">Lieblingssorte: ${esc(favorite.sub)}</p>` : ""}</div><div class="friend-actions">${p?.shared ? button("Sammlungen vergleichen", "compare", "", true) : ""}<details class="contact-menu"><summary>Kontakt verwalten</summary>${textButton("Freundschaft beenden", "remove", detail.person.id)}${textButton("Blockieren", "block", detail.person.id)}</details></div></div>${p?.shared ? `${!p.shareReviews ? '<p class="hint">Bewertungen und Tags sind nicht freigegeben.</p>' : ""}${cards(p.entries, p.shareReviews)}` : '<div class="social-empty"><p class="hint">Dein Freund hat noch keine Sammlung geteilt.</p></div>'}`;
+        return `<section class="panel"><h2>Abzeichen</h2>${medalCards(detail.achievements ?? null)}</section><div class="friend-collection-header"><div><p class="hint">${esc(status(p))}</p>${favorite ? `<p class="hint">Lieblingssorte: ${esc(favorite.sub)}</p>` : ""}</div><div class="friend-actions">${p?.shared ? button("Sammlungen vergleichen", "compare", "", true) : ""}<details class="contact-menu"><summary>Kontakt verwalten</summary>${textButton("Freundschaft beenden", "remove", detail.person.id)}${textButton("Blockieren", "block", detail.person.id)}</details></div></div>${p?.shared ? `${!p.shareReviews ? '<p class="hint">Bewertungen und Tags sind nicht freigegeben.</p>' : ""}${cards(p.entries, p.shareReviews)}` : '<div class="social-empty"><p class="hint">Dein Freund hat noch keine Sammlung geteilt.</p></div>'}`;
       }
       if (view === "compare" && detail) return comparison();
       return "";
@@ -90,7 +106,7 @@
       const rows = p.shared ? p.entries : api.selected(reviews);
       const pictures = rows.map(x => window.MonsterDB.byId(x.catalogId)).filter(Boolean).slice(0, 3);
       const changed = sharing.collection !== p.shared || (sharing.collection && reviews !== p.shareReviews);
-      return `<div class="account-dashboard"><section class="panel profile-hero">${profileImage(d.self.favoriteCatalogId, d.self.displayName)}<h2>${esc(d.self.displayName)}</h2><p class="profile-favorite">${esc(favorite?.sub || "Wähle dein Lieblingsmonster")}</p>${button("Profil bearbeiten", "edit-profile")}</section><section class="panel sharing-card ${p.shared ? "sharing-active" : ""}"><div class="sharing-card-heading"><span class="sharing-icon">${icon(p.shared ? "people" : "lock")}</span><div><h2>Deine Sammlung</h2><p id="account-share-state">${p.shared ? "Mit Freunden geteilt" : "Nur für dich"}</p></div></div><div class="sharing-preview"><div class="sharing-thumbnails" aria-hidden="true">${pictures.length ? pictures.map(x => `<img src="${esc(window.MonsterDB.localImage(x))}" alt="">`).join("") : icon("collection")}</div><div><strong>${varietyCount(rows.length)}</strong><span>${p.shared ? "Für bestätigte Freunde sichtbar" : "Noch nicht geteilt"}</span></div></div>${sharingControls(p, sharing, changed)}${p.shared && p.source !== api.source ? '<p class="hint">Wird von einem anderen Gerät aktualisiert.</p>' : p.shared && api.state.sync && api.state.sync !== "Freigabe aktuell" ? `<p class="hint" role="status">${esc(api.state.sync)}</p>` : ""}</section></div><details class="account-advanced"><summary>Freundescode & blockierte Kontakte</summary>${textButton("Meinen Freundescode anzeigen", "share-code")}<h2>Blockierte Kontakte</h2>${people(d.blocks, "blocks")}</details>`;
+      return `<div class="account-dashboard"><section class="panel profile-hero">${profileImage(d.self.favoriteCatalogId, d.self.displayName)}<h2>${esc(d.self.displayName)}</h2><p class="profile-favorite">${esc(favorite?.sub || "Wähle dein Lieblingsmonster")}</p>${button("Profil bearbeiten", "edit-profile")}</section>${socialFeatures(d)}<section class="panel sharing-card ${p.shared ? "sharing-active" : ""}"><div class="sharing-card-heading"><span class="sharing-icon">${icon(p.shared ? "people" : "lock")}</span><div><h2>Deine Sammlung</h2><p id="account-share-state">${p.shared ? "Mit Freunden geteilt" : "Nur für dich"}</p></div></div><div class="sharing-preview"><div class="sharing-thumbnails" aria-hidden="true">${pictures.length ? pictures.map(x => `<img src="${esc(window.MonsterDB.localImage(x))}" alt="">`).join("") : icon("collection")}</div><div><strong>${varietyCount(rows.length)}</strong><span>${p.shared ? "Für bestätigte Freunde sichtbar" : "Noch nicht geteilt"}</span></div></div>${sharingControls(p, sharing, changed)}${p.shared && p.source !== api.source ? '<p class="hint">Wird von einem anderen Gerät aktualisiert.</p>' : p.shared && api.state.sync && api.state.sync !== "Freigabe aktuell" ? `<p class="hint" role="status">${esc(api.state.sync)}</p>` : ""}</section></div><details class="account-advanced"><summary>Freundescode & blockierte Kontakte</summary>${textButton("Meinen Freundescode anzeigen", "share-code")}<h2>Blockierte Kontakte</h2>${people(d.blocks, "blocks")}</details>`;
     }
 
     function sharingControls(p, sharing, changed) {
@@ -183,6 +199,8 @@
       if (busy) return;
       const d = api.state.data;
       if (!d && action !== "refresh") return;
+      if(action === "compare-filter") { if(!["common","me","them"].includes(id))return;compareFilter=id;selectedCan="";render(true);friendsRoot.querySelector(`[data-social="compare-filter"][data-id="${id}"]`)?.focus();return; }
+      if(action === "select-can") {selectedCan=id;render(true);[...friendsRoot.querySelectorAll('[data-social="select-can"]')].find(x=>x.dataset.id===id)?.focus();return;}
       if (action === "back") { go(["code-entry","share-code"].includes(view) ? "add" : view === "compare" ? "friend" : "home"); return; }
       if (["home","add","requests","code-entry","share-code","compare"].includes(action)) {
         if (action === "add") { found = null; pendingCode = ""; }
@@ -196,7 +214,7 @@
       if (["remove","block","revoke"].includes(action) && !confirm(({remove:"Freundschaft beenden? Ihr könnt eure Freigaben danach nicht mehr sehen.",block:"Kontakt blockieren? Anfragen und Freundschaft werden beendet.",revoke:"Freigabe beenden? Die geteilte Sammlung wird gelöscht. Deine lokale Sammlung bleibt erhalten."})[action])) return;
       await run(async () => {
         if (action === "refresh") { await api.load(); return; }
-        if (action === "open") { detail = await api.perform({action:"view",target:id}); view = "friend"; title.focus(); window.scrollTo({top:0}); return; }
+        if (action === "open") { detail = await api.perform({action:"view",target:id}); view = "friend"; compareFilter="common";selectedCan=""; title.focus(); window.scrollTo({top:0}); return; }
         if (action === "save-sharing") {
           const sharing = shareDraft ?? {collection:d.publication.shared, reviews:d.publication.shared && d.publication.shareReviews};
           if (sharing.collection) {
@@ -234,6 +252,12 @@
       run(async () => { found = await api.perform({action:"lookup",code:pendingCode}); }, "friends");
     });
     accountRoot.addEventListener("submit", e => {
+      if(e.target.id === "social-settings") {
+        e.preventDefault();if(busy)return;
+        const form=e.target;
+        const settings={action:"social-settings",shareAchievements:form.elements.shareAchievements.checked,leagueEnabled:form.elements.leagueEnabled.checked && !form.elements.leagueEnabled.disabled};
+        run(async()=>{await api.perform(settings);notice="Freundesfeatures gespeichert.";},"account");return;
+      }
       if (e.target.id !== "friend-profile") return;
       e.preventDefault();
       if (busy) return;
@@ -284,9 +308,16 @@
         ++detailRequest;activeOwner="";lastData=null;profileDraft=null;restorePending=false;navigation.clearPrivate();
       }
     });
+    window.addEventListener("monster:history",()=>{
+      ++detailRequest;restorePending=true;detail=null;detailTarget="";found=null;view="home";accountView="profile";
+      error=notice="";shareDraft=null;
+      if(api.state.phase==="ready")restoreLocation();
+      else if(["friends","account"].includes(navigation.page))navigation.restoreScroll();
+      render(true);
+    });
     // Links fill a search field only. Sending a request always needs a click.
     if (location.hash.startsWith("#friend=")) {
-      const code = location.hash.slice(8); history.replaceState(null,"",location.pathname + location.search);
+      const code = location.hash.slice(8); history.replaceState(history.state,"",location.pathname + location.search);
       if (/^[A-Za-z0-9]{16}$/.test(code)) {
         linkedCode = code.toUpperCase(); document.querySelector('[data-view="friends"]').click();
         if (api.state.phase === "ready") { pendingCode = linkedCode; linkedCode = ""; go("code-entry"); }
