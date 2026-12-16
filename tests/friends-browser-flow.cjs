@@ -90,6 +90,19 @@ module.exports=async({cdp,evaluate,until,click,input,screenshot,assert,calls,pee
   await evaluate(`window.dispatchEvent(new CustomEvent('monster:catalog'));`);
   assert.equal(await evaluate('!!document.querySelector(".award-dialog[open]")'),false,'no duplicate animation');
   await cdp('Emulation.setEmulatedMedia',{features:[]});
+  // Preview the normal animation and both rare trophy finishes using local fixtures.
+  for(const tier of ['bombastic','legendary']){
+    await evaluate(`MonsterFriends.state.data.achievementDefinitions[0].rarity=${JSON.stringify(tier)}`);
+    await click('[data-social="preview-award"]');
+    await until('!!document.querySelector(".award-dialog[open]")');
+    assert.notEqual(await evaluate('getComputedStyle(document.querySelector(".trophy-large")).animationName'),'none');
+    assert.equal(await evaluate('document.querySelectorAll(".award-particles i").length'),18);
+    await evaluate('new Promise(resolve=>setTimeout(resolve,450))');
+    await screenshot('achievement-'+tier);
+    await click('.award-dialog button');
+  }
+  await evaluate('delete MonsterFriends.state.data.achievementDefinitions[0].rarity');
+
 
   await click('#social-settings [name="shareAchievements"]');
   await click('#social-settings [name="leagueEnabled"]');

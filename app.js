@@ -270,7 +270,7 @@
       '<button type="button" class="filter-btn' + (catalogLine === line ? ' selected' : '') + '" data-line="' + esc(line) + '" aria-pressed="' + (catalogLine === line) + '">' + esc(line) + '</button>'
     ).join("");
     $("#catalog-grid").innerHTML = items.map(p =>
-      '<button type="button" class="catalog-card" data-catalog="' + esc(p.id) + '" style="--accent:' + esc(p.accent) + '" aria-label="Monster ' + esc(p.sub) + ' ansehen">' +
+      '<button type="button" class="catalog-card" data-rarity="' + rarityOf(p) + '" data-catalog="' + esc(p.id) + '" style="--accent:' + esc(p.accent) + '" aria-label="Monster ' + esc(p.sub) + ' ansehen">' +
         '<span class="catalog-card-top"><span>' + esc(p.line) + '</span>' +
         (tried.has(p.id) ? '<span class="tried-label">✓ Probiert</span>' : '<span class="untried-label">Noch offen</span>') + '</span>' +
         '<span class="catalog-image"><img src="' + esc(p.image) + '" alt="Monster ' + esc(p.sub) + ' Dose" loading="lazy" data-ean="' + esc(p.ean) + '"></span>' +
@@ -311,7 +311,7 @@
       const p = getProduct(ean);
       const stars = c.rating ? "★".repeat(c.rating) + "☆".repeat(5 - c.rating) : "";
       return (
-        '<div class="can-card" style="--accent:' + esc(accentOf(p)) + '" data-ean="' + esc(ean) + '" role="button" tabindex="0" aria-label="' + esc(p.name + " " + (p.sub || "")) + ' Details">' +
+        '<div class="can-card" data-rarity="' + rarityOf(p) + '" style="--accent:' + esc(accentOf(p)) + '" data-ean="' + esc(ean) + '" role="button" tabindex="0" aria-label="' + esc(p.name + " " + (p.sub || "")) + ' Details">' +
           '<span class="can-count">×' + c.count + '</span>' +
           '<div class="can-img-wrap"><img src="' + esc(imageSrc(p)) + '" alt="" loading="lazy" data-ean="' + esc(ean) + '">' + reviewBadge(ean) + '</div>' +
           '<div class="can-name">' + esc(p.name) + (p.sub ? '<br><span style="color:var(--muted);font-weight:600">' + esc(p.sub) + '</span>' : '') + '</div>' +
@@ -426,10 +426,14 @@
     if (id === "modal-detail") detailEan = null;
   }
 
+  function rarityOf(product) {
+    const value=MonsterDB.catalogFor(product)?.rarity || product.rarity;
+    return ["common","bombastic","legendary"].includes(value)?value:"unset";
+  }
   function rarityLabel(product) {
     const value = MonsterDB.catalogFor(product)?.rarity || product.rarity || "";
     const labels = {common:"Gewöhnlich",bombastic:"Bombastisch",legendary:"Toxisch legendär"};
-    return '<span class="rarity rarity-' + (labels[value] ? value : 'unset') + '">' + (labels[value] || 'Nicht eingestuft') + '</span>';
+    return '<span class="rarity rarity-' + (labels[value] ? value : 'unset') + '">' + '<svg class="rarity-crown" viewBox="0 0 32 26" aria-hidden="true"><path d="M3 7l7 5 6-9 6 9 7-5-4 15H7z"/><path d="M8 18h16M12 14h.1M20 14h.1"/></svg><span>' + (labels[value] || 'Nicht eingestuft') + '</span></span>';
   }
   function openCatalogModal(product) {
     $("#scan-modal-body").innerHTML = '<div class="modal-hero"><img src="' + esc(imageSrc(product)) + '" alt=""><div class="name" id="scan-modal-title">' + esc(product.sub) + '</div>' + rarityLabel(product) + '</div><p class="hint">Zum Erfassen den Barcode der Dose scannen oder eingeben.</p><button type="button" class="btn btn-neon" id="catalog-to-scan">Barcode erfassen</button>';

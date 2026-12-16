@@ -145,6 +145,15 @@ async function screenshot(name) {
   fs.writeFileSync(path.join(temp,'picture-audit.png'),Buffer.from(audit,'base64'));
   console.log('Picture audit:',path.join(temp,'picture-audit.png'));
   await screenshot('catalog-desktop');
+  // Visual fixture only: preview all rarity treatments without changing the catalog database.
+  await evaluate(`window.__rarityPreview=MonsterDB.CATALOG.slice().sort((a,b)=>a.sub.localeCompare(b.sub,"de")).slice(0,3).map((p,i)=>{const old=p.rarity;p.rarity=['common','bombastic','legendary'][i];return {p,old};});`);
+  await input('#catalog-search','');
+  await screenshot('catalog-rarity-desktop');
+  await cdp('Emulation.setDeviceMetricsOverride',{width:390,height:844,deviceScaleFactor:1,mobile:true});
+  await screenshot('catalog-rarity-mobile');
+  await evaluate(`window.__rarityPreview.forEach(({p,old})=>{p.rarity=old;});delete window.__rarityPreview;`);
+  await cdp('Emulation.setDeviceMetricsOverride',{width:1440,height:1080,deviceScaleFactor:1,mobile:false});
+  await input('#catalog-search','');
   await input('#catalog-search', 'mango');
   assert.equal(await evaluate('document.querySelectorAll(".catalog-card").length'), 2);
   await input('#catalog-search', '');
