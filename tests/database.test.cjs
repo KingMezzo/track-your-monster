@@ -100,3 +100,12 @@ test('known White barcode overrides legacy mistakes; unverified legacy guesses a
   db.linkBarcode(legacy.ean, 'pipeline-punch', 'manual');
   assert.equal((await db.resolve(legacy.ean)).id, 'pipeline-punch');
 });
+
+test('approved EAN-8 barcodes use the central padded catalog mapping',()=>{
+ // The remote snapshot stores every GTIN padded to fourteen digits.
+ // A new sandbox makes the central lookup observable without a network request.
+ const storage=new Map(),window={MonsterSharedBarcodes:{'00000012345678':'original'},MonsterOnlineCatalog:{hasSnapshot:true}};
+ const context=vm.createContext({window,localStorage:{getItem:k=>storage.get(k)||null,setItem:(k,v)=>storage.set(k,v)},AbortController,setTimeout,clearTimeout});
+ for(const file of ['catalog.js','database.js'])vm.runInContext(fs.readFileSync(path.join(root,file),'utf8'),context);
+ assert.equal(window.MonsterDB.getLocal('12345678').catalogId,'original');
+});

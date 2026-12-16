@@ -60,7 +60,7 @@
     barcodeEntries() {
       return Object.keys(state.cans).flatMap(ean=>{
         const product=getProduct(ean),item=MonsterDB.catalogFor(product);
-        const codes=new Set([ean,...state.log.filter(x=>x.ean===ean).map(x=>x.barcode || x.ean)]);
+        const codes=new Set([ean,...(state.cans[ean].barcodes || []),...state.log.filter(x=>x.ean===ean).map(x=>x.barcode || x.ean)]);
         return item ? [...codes].filter(code=>/^(?:\d{8}|\d{12,14})$/.test(code)).map(barcode=>({barcode,catalogId:item.id})) : [];
       });
     },
@@ -175,6 +175,7 @@
     ean = target;
     state.custom[ean] = {...product, ean};
     const c = state.cans[ean] || (state.cans[ean] = { count: 0, rating: 0, tags: [], note: "", first: Date.now() });
+    c.barcodes=[...new Set([...(c.barcodes || []),barcode])];
     c.count += 1;
     c.last = Date.now();
     state.log.push({ ts: Date.now(), ean, ...(barcode !== ean ? {barcode} : {}), name: product.name + (product.sub ? " " + product.sub : ""), mg: +product.mg || 0 });
@@ -279,6 +280,16 @@
   }
 
   /* ---------- Rendering: Vault ---------- */
+  function reviewBadge(ean) {
+    const item=MonsterDB.catalogFor(getProduct(ean));
+    if(!item)return "";
+    const codes=window.MonsterCollection.barcodeEntries().filter(x=>x.catalogId===item.id);
+    const pending=codes.filter(x=>window.MonsterSharedBarcodes?.[x.barcode.padStart(14,"0")]!==item.id);
+    if(!pending.length)return "";
+    const reviews=window.MonsterFriends?.state.data?.barcodeReviews || [];
+    const rejected=pending.every(x=>reviews.some(r=>r.barcode===x.barcode.padStart(14,"0") && r.catalogId===item.id && r.status==="rejected"));
+    return '<span class="can-review-badge' + (rejected?' review-rejected':'') + '">' + (rejected?'Zuordnung abgelehnt':'Wird geprüft') + '</span>';
+  }
   function renderVault() {
     const grid = $("#vault-grid");
     const eans = Object.keys(state.cans).sort((a, b) => {
@@ -302,9 +313,9 @@
       return (
         '<div class="can-card" style="--accent:' + esc(accentOf(p)) + '" data-ean="' + esc(ean) + '" role="button" tabindex="0" aria-label="' + esc(p.name + " " + (p.sub || "")) + ' Details">' +
           '<span class="can-count">×' + c.count + '</span>' +
-          '<div class="can-img-wrap"><img src="' + esc(imageSrc(p)) + '" alt="" loading="lazy" data-ean="' + esc(ean) + '"></div>' +
+          '<div class="can-img-wrap"><img src="' + esc(imageSrc(p)) + '" alt="" loading="lazy" data-ean="' + esc(ean) + '">' + reviewBadge(ean) + '</div>' +
           '<div class="can-name">' + esc(p.name) + (p.sub ? '<br><span style="color:var(--muted);font-weight:600">' + esc(p.sub) + '</span>' : '') + '</div>' +
-          rarityLabel(p) + (MonsterDB.catalogFor(p) && !window.MonsterSharedBarcodes?.[MonsterDB.barcodeKey(ean)] ? '<small>Barcode noch nicht bestätigt</small>' : '') + '<div class="can-meta"><span>' + (+p.mg || 0) + ' mg / Dose</span><span class="can-stars">' + stars + '</span></div>' +
+          rarityLabel(p) + '<div class="can-meta"><span>' + (+p.mg || 0) + ' mg / Dose</span><span class="can-stars">' + stars + '</span></div>' +
           '<div class="can-controls">' +
             '<button class="round-btn" type="button" data-act="minus" data-ean="' + esc(ean) + '" aria-label="Eine Dose weniger">−</button>' +
             '<span class="can-mg">' + (c.count * (+p.mg || 0)) + ' mg</span>' +
@@ -449,7 +460,7 @@
         '<div class="stat ' + (st === "ok" ? "" : st) + '"><b>' + after + ' mg</b><span>danach</span></div>' +
       '</div>' +
       '<div id="scan-limit-notice" class="notice' + (after > LIMIT ? '' : ' hidden') + '">Mit dieser Dose würdest du den Tagesrichtwert von ' + LIMIT + ' mg überschreiten.</div>' +
-      note + '<p class="hint">Bei angemeldetem Konto werden bekannte Barcodes zur Wertung privat beim Server hinterlegt. Unbekannte Zuordnungen kannst du im Dosendetail zur Prüfung einreichen.</p>' +
+      note +
       '<div class="flex gap-2 mt-3" style="display:flex;gap:8px">' +
         '<button type="button" class="btn btn-ghost" style="flex:1" data-close="modal-scan">Abbrechen</button>' +
         '<button type="button" class="btn btn-neon" style="flex:1" id="scan-confirm">Getrunken (+1)</button>' +
@@ -537,7 +548,6 @@
       '</div>' +
       (p.identificationWarning ? '<p class="hint">Diese ältere Zuordnung ist nicht bestätigt. Bitte wähle die Sorte erneut.</p>' : '') +
       '<label class="label" for="detail-catalog">Sorte / Dosenbild korrigieren</label><select id="detail-catalog" class="input w-full">' + catalogOptions((MonsterDB.catalogFor(p) || {}).id) + '</select>' +
-      '<button type="button" class="btn btn-ghost" id="submit-barcode">Zur Prüfung einreichen</button><p class="hint" id="barcode-review-message">Sendet Barcode und gewählte Sorte an die Katalogprüfung. Anmeldung erforderlich.</p>' +
       '<div class="section-label">Bewertung</div>' +
       '<div class="stars">' + stars + '</div>' +
       '<div class="section-label">Geschmack &amp; Tags</div>' +
@@ -549,14 +559,6 @@
         '<button type="button" class="btn btn-neon" style="flex:1" data-close="modal-detail">Fertig</button>' +
       '</div>';
 
-    $("#submit-barcode").addEventListener("click",async()=>{
-      const message=$("#barcode-review-message"),code=window.MonsterCollection.barcodeEntries().find(x=>x.catalogId===MonsterDB.catalogFor(p)?.id);
-      if(!code){message.textContent="Bitte die Sorte zuerst per Barcode erfassen.";return;}
-      if(window.MonsterFriends?.state.phase!=="ready"){message.textContent="Bitte zuerst anmelden.";return;}
-      $("#submit-barcode").disabled=true;
-      try{const result=await window.MonsterFriends.perform({action:"barcode-submit",...code});message.textContent=result.status==="rejected"?"Diese Zuordnung wurde abgelehnt.":"Zur Prüfung eingereicht.";}catch(e){message.textContent=e.message;}
-      finally{$("#submit-barcode")?.removeAttribute("disabled");}
-    });
     $("#detail-catalog").addEventListener("change", e => {
       assignCatalog(p, e.target.value);
       renderAll();
@@ -883,6 +885,7 @@
       // Do not replace active form inputs or rerender the unknown-product form.
     };
     window.addEventListener("monster:catalog", updateCatalog);
+    window.addEventListener("monster:friends",()=>{if(!$("#view-vault").classList.contains("hidden"))renderVault();});
     window.MonsterOnlineCatalog?.start();
     window.addEventListener("storage",event=>{
       if(event.key===LS_KEY){state=loadState();if(consolidateCollection())save();renderAll();window.dispatchEvent(new CustomEvent("monster:collection"));}

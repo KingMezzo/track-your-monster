@@ -108,7 +108,7 @@
     }
     function league(d) {
       if(!d.settings?.leagueEnabled || !d.publication.shared)return '<section class="panel"><h2>Freundesliga</h2><p class="hint">Aktiviere die Teilnahme in deinem Profil, sobald deine Sammlung geteilt ist.</p></section>';
-      return `<section class="panel"><h2>Freundesliga</h2><p class="hint">Dauerhafte Gesamtwertung · unterschiedliche dokumentierte Katalogsorten</p><ol class="league-list">${(d.league || []).map(x=>`<li><span class="league-rank">${x.rank}</span>${profileImage(x.favoriteCatalogId,x.displayName)}<strong>${esc(x.displayName)}${x.id===d.self.id?' (Du)':''}</strong><span>${varietyCount(x.varieties)}</span></li>`).join('')}</ol></section>`;
+      return `<section class="panel"><h2>Freundesliga</h2><ol class="league-list">${(d.league || []).map(x=>`<li><span class="league-rank">${x.rank}</span>${profileImage(x.favoriteCatalogId,x.displayName)}<strong>${esc(x.displayName)}${x.id===d.self.id?' (Du)':''}</strong><span>${varietyCount(x.varieties)}</span></li>`).join('')}</ol></section>`;
     }
 
     function friendsContent(d) {

@@ -19,3 +19,9 @@ test('an explicitly removed rating wins over an older rating and duplicate notes
   const state={cans:{a:item(1,5,'Note',1),b:item(2,0,'Note',2)},log:[],custom:{}};
   consolidate(state,()=>1);assert.equal(state.cans.a.rating,0);assert.equal(state.cans.a.note,'Note');
 });
+
+test('scanned barcodes survive a merge into an older catalog entry without log entries',()=>{
+ const state={cans:{'catalog:white':item(1,0,'',1),'12345678':{...item(1,0,'',2),barcodes:['87654321']}},log:[],custom:{}};
+ consolidate(state,()=> 'white');
+ assert.deepEqual(state.cans['catalog:white'].barcodes,['12345678','87654321']);
+});

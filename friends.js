@@ -56,25 +56,25 @@
     finally{if(ticket===epoch)busy=false;}
   }
   let registering=false;const registered=new Set();
-  async function registerKnown(){
+  async function registerBarcodes(){
     if(registering || state.phase!=="ready" || busy)return;
     registering=true;const ticket=epoch;
     try {
       for(const row of window.MonsterCollection.barcodeEntries?.() || []){
         if(ticket!==epoch)break;
-        if(window.MonsterSharedBarcodes?.[row.barcode.padStart(14,"0")]!==row.catalogId)continue;
-        if(registered.has(owner+":"+row.barcode))continue;
-        if(state.data.barcodeReviews?.some(x=>x.barcode===row.barcode.padStart(14,"0")))continue;
-        registered.add(owner+":"+row.barcode);
-        try{await perform({action:"barcode-submit",...row});}catch(e){registered.delete(owner+":"+row.barcode);throw e;}
+        if(registered.has(owner+":"+row.barcode+":"+row.catalogId))continue;
+        if(state.data.barcodeReviews?.some(x=>x.barcode===row.barcode.padStart(14,"0") && x.catalogId===row.catalogId))continue;
+        registered.add(owner+":"+row.barcode+":"+row.catalogId);
+        try{await perform({action:"barcode-submit",...row});}catch(e){registered.delete(owner+":"+row.barcode+":"+row.catalogId);throw e;}
       }
     }catch(_){}finally{registering=false;}
   }
-  window.addEventListener("monster:barcode",registerKnown);
-  window.addEventListener("monster:friends",registerKnown);
-  window.addEventListener("monster:catalog",registerKnown);
+  window.addEventListener("monster:barcode",registerBarcodes);
+  window.addEventListener("monster:friends",registerBarcodes);
+  window.addEventListener("monster:catalog",registerBarcodes);
   function schedule(){clearTimeout(timer);timer=setTimeout(sync,900);}
   async function sync(){
+    await registerBarcodes();
     const p=state.data?.publication;
     if(busy || state.phase!=="ready" || !source || !consent[consentKey()] || !p?.shared || p.source!==source)return;
     const entries=selected(p.shareReviews);

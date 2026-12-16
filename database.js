@@ -31,7 +31,7 @@
     const key = barcodeKey(ean);
     const custom = readMappings();
     if (custom[key]?.origin === "manual") return custom[key].id;
-    if (window.MonsterOnlineCatalog?.hasSnapshot) return window.MonsterSharedBarcodes[key] || custom[key]?.id || null;
+    if (window.MonsterOnlineCatalog?.hasSnapshot) return window.MonsterSharedBarcodes[key.padStart(14, "0")] || custom[key]?.id || null;
     const known = Object.keys(BARCODE_MAP).find(code => barcodeKey(code) === key);
     return known ? BARCODE_MAP[known] : custom[key]?.id || null;
   }
