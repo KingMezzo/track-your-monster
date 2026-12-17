@@ -58,6 +58,20 @@ module.exports=async({cdp,evaluate,until,click,input,screenshot,assert,calls,pee
   assert.equal(await evaluate('MonsterFriends.state.data.self.displayName'),'Mein Profil');
   assert.match(await evaluate('document.querySelector(".profile-hero img").src'),/monster-ultra-white/);
   assert.equal(await evaluate('document.querySelector("#friend-profile")'),null);
+  // Real scan → remove last can → scan again while social data is loading.
+  await evaluate(`window.MonsterSharedBarcodes['05060335635228']='original'; window.confirm=()=>true;`);
+  await click('[data-view="scan"]');
+  await input('#manual-ean','5060335635228');await evaluate('document.querySelector("#manual-form").requestSubmit()');
+  await until('!!document.querySelector("#scan-confirm")');await click('#scan-confirm');
+  await until('!!document.querySelector(".award-dialog[open]")');await click('.award-dialog button');
+  await click('[data-view="vault"]');await click('.can-card [data-act="minus"]');
+  assert.equal(await evaluate('document.querySelectorAll(".can-card").length'),0);
+  await account();assert.equal(await evaluate('document.querySelectorAll(".medal-earned").length'),0);
+  await click('[data-view="scan"]');await input('#manual-ean','5060335635228');
+  await evaluate('document.querySelector("#manual-form").requestSubmit()');await until('!!document.querySelector("#scan-confirm")');
+  await click('#scan-confirm');await until('!!document.querySelector(".award-dialog[open]")');
+  assert.match(await evaluate('document.querySelector(".award-dialog").textContent'),/Erster Fund/);
+  await click('.award-dialog button');
   // Give the real app a local collection, including private fields that must never travel.
   await evaluate(`localStorage.setItem('monsterTracker.v1',JSON.stringify({cans:{'catalog:original':{count:17,rating:4,tags:['Fruchtig'],note:'NEVER UPLOAD THIS NOTE',first:1},'catalog:ultra-white':{count:1,rating:0,tags:[],note:'',first:2},'12345678':{count:1,rating:3,tags:[],note:'',first:3}},log:[{ts:1,mg:160}],custom:{'12345678':{ean:'12345678',name:'Eigene Sorte',sub:'',identificationVersion:2}}}))`);
   await cdp('Page.reload');await until('window.MonsterFriends?.state.phase==="ready"');
