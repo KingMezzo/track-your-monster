@@ -22,3 +22,4 @@
 !/backend/pb_hooks/league-lib.js
 !/backend/pb_migrations/1797600000_monthly_league.js
 !/backend/pb_migrations/1797700000_achievement_options.js
+!/backend/pb_migrations/1797800000_auszeichnungen.js
