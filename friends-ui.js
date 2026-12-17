@@ -115,14 +115,72 @@
     document.addEventListener("click",()=>setTimeout(showAward,0));
     function socialFeatures(d) {
       const settings=d.settings || {};
-      return `<section class="panel"><h2>Deine Abzeichen</h2>${medalCards(d.achievementDefinitions || [],eligibleEntries())}<p class="hint">Freunde sehen Abzeichen nur bei geteilter Sammlung und aktivierter Sichtbarkeit.</p></section><section class="panel profile-feature-settings"><h2>Freundesfeatures</h2><form id="social-settings"><label class="sharing-setting"><span>Abzeichen für Freunde sichtbar</span><input class="sharing-switch" role="switch" type="checkbox" name="shareAchievements" ${settings.shareAchievements?'checked':''}></label><label class="sharing-setting"><span>An der dauerhaften Freundesliga teilnehmen</span><input class="sharing-switch" role="switch" type="checkbox" name="leagueEnabled" ${settings.leagueEnabled?'checked':''} ${!d.publication.shared?'disabled':''}></label>${!d.publication.shared?'<p class="hint">Für die Liga zuerst die Sammlung teilen.</p>':''}<button type="submit" class="btn btn-neon">Freundesfeatures speichern</button></form></section>`;
+      return `<section class="panel"><h2>Deine Abzeichen</h2>${medalCards(d.achievementDefinitions || [],eligibleEntries())}<p class="hint">Freunde sehen Abzeichen nur bei geteilter Sammlung und aktivierter Sichtbarkeit.</p></section><section class="panel profile-feature-settings"><h2>Freundesfeatures</h2><form id="social-settings"><label class="sharing-setting"><span>Abzeichen für Freunde sichtbar</span><input class="sharing-switch" role="switch" type="checkbox" name="shareAchievements" ${settings.shareAchievements?'checked':''}></label><label class="sharing-setting"><span><strong>An der monatlichen Freundesliga teilnehmen</strong><small>Freunde in der Liga sehen deine Punkte und dein Level.</small></span><input class="sharing-switch" role="switch" type="checkbox" name="leagueEnabled" ${settings.leagueEnabled?'checked':''} ${!d.publication.shared?'disabled':''}></label><p class="hint">${d.publication.shared?"Neue Aktionen zählen nach dem ersten Abgleich mit deiner Sammlung.":"Für die Liga zuerst die Sammlung teilen."}</p><button type="submit" class="btn btn-neon">Freundesfeatures speichern</button></form></section>`;
     }
     function league(d) {
-      if(!d.settings?.leagueEnabled || !d.publication.shared)return '<section class="panel"><h2>Freundesliga</h2><p class="hint">Aktiviere die Teilnahme in den Einstellungen, sobald deine Sammlung geteilt ist.</p></section>';
-      return `<section class="panel"><h2>Freundesliga</h2><ol class="league-list">${(d.league || []).map(x=>`<li><span class="league-rank">${x.rank}</span>${profileImage(x.favoriteCatalogId,x.displayName)}<strong>${esc(x.displayName)}${x.id===d.self.id?' (Du)':''}</strong><span>${varietyCount(x.varieties)}</span></li>`).join('')}</ol></section>`;
+      const season=d.leagueSeason, self=d.league?.find(x=>x.id===d.self.id);
+      if (!season) return '<section class="panel"><h2>Freundesliga</h2><p class="hint">Die Monatsliga ist gerade nicht verfügbar.</p></section>';
+      if (!self) return `<section class="panel league-card"><h2>Freundesliga</h2><p>${d.publication.shared?"Aktiviere die Freundesliga und sammle Punkte auf dem monatlichen Ligapfad.":"Teile deine Sammlung und aktiviere die Freundesliga, um mitzumachen."}</p><button type="button" class="btn btn-neon" data-goto="settings">Zu den Einstellungen</button>${seasonHistory(season)}</section>`;
+      const days=Math.ceil((Date.parse(season.endsAt)-Date.now())/86400000);
+      const next=season.levels[self.level], start=season.levels[self.level-1];
+      const progress=next===undefined ? 100 : Math.round(100*(self.points-start)/(next-start));
+      return `<section class="panel league-card">
+        <div class="league-card-heading"><div><p class="eyebrow">${esc(monthName(season.month))}</p><h2>${view==="league"?"Dein Monat":"Freundesliga"}</h2></div><span class="league-time">${days>1?`Noch ${days} Tage`:days===1?"Letzter Tag":"Monat beendet"}</span></div>
+        ${api.state.phase==="stale"?`<p class="hint">Zuletzt bestätigter Stand. ${textButton("Erneut versuchen","refresh")}</p>`:""}
+        <p class="league-score"><strong>${self.points}</strong> Punkte <span>Level ${self.level}</span></p>
+        <progress value="${progress}" max="100" aria-label="Fortschritt zum nächsten Level"></progress>
+        <p class="hint">${next===undefined?"Höchstes Level erreicht":`Noch ${next-self.points} Punkte bis Level ${self.level+1}`}</p>
+        <div class="league-card-footer"><strong>${d.league.length>1?`Platz ${self.rank} von ${d.league.length}`:"Noch keine Freunde in der Liga"}</strong>${view==="league"?"":button("Ligapfad ansehen →","league","",true)}</div>
+      </section>`;
+    }
+    const monthName=month=>new Date(month+"-01T00:00:00Z").toLocaleDateString("de-DE",{month:"long",year:"numeric",timeZone:"UTC"});
+    const leagueCopy={
+      find:["Neue Sorte scannen","Bestätigte Katalogsorte · beim ersten Fund"],
+      rating:["Sorte bewerten","Erste Bewertung einer Katalogsorte"],
+      tag:["Geschmackstag ergänzen","Erster Tag für eine bewertete Katalogsorte"],
+      shelf:["Monatsregal","Wähle vorhandene Sorten aus deiner Sammlung"],
+      compare:["Dosenvergleich öffnen","Mit einem bestätigten Freund"],
+      activity:["Sammlungsaktivität","An 3 verschiedenen Tagen in einer Woche aktiv"],
+      favorite:["Lieblingsmonster","Deine Wahl einmal im Monat bestätigen"],
+      sharing:["Sammlungsfreigabe","Bestehende Freigabe einmal im Monat bestätigen"]
+    };
+    const leagueMedals=["","","Bronze","Silber","Gold"];
+    function seasonHistory(season) {
+      if (!season.history.length) return "";
+      return `<details class="panel league-details" id="league-history"><summary>Saisonrückblick · ${esc(monthName(season.history[0].month))}</summary><ul>${season.history.map(x=>`<li><strong>${esc(monthName(x.month))}</strong><span>${x.points} Punkte · Level ${x.level}${x.rank && x.participants>1?` · Platz ${x.rank} von ${x.participants}`:""}</span>${leagueMedals[x.level-1]?`<span class="league-medal" data-level="${x.level}">◆ ${leagueMedals[x.level-1]}</span>`:""}</li>`).join("")}</ul></details>`;
+    }
+    function leaguePath(d) {
+      const season=d.leagueSeason, self=d.league.find(x=>x.id===d.self.id);
+      if (!self) return league(d);
+      const groups=new Map(season.levels.map((points,i)=>[points,{level:i+1,people:[]}]));
+      for (const person of d.league) {
+        if (!groups.has(person.points)) groups.set(person.points,{people:[]});
+        groups.get(person.points).people.push(person);
+      }
+      const stops=[...groups].sort(([a],[b])=>b-a);
+      const shelf=season.tasks.find(x=>x.kind==="shelf");
+      const options=d.publication.entries.filter(x=>x.catalogId && !season.shelf.includes(x.catalogId));
+      const shelfForm=shelf.count<shelf.limit && options.length ? `<form id="league-shelf-form" class="league-shelf-form"><label class="sr-only" for="league-shelf-sort">Sorte fürs Monatsregal</label><select class="input" id="league-shelf-sort" name="sort" required><option value="">Sorte auswählen</option>${options.map(x=>`<option value="${esc(x.catalogId)}">${esc(window.MonsterDB.byId(x.catalogId)?.sub || x.name)}</option>`).join("")}</select><button class="btn btn-neon" type="submit">Ins Monatsregal</button></form>` : "";
+      return `${league(d)}
+        <section class="panel league-board"><div class="league-card-heading"><h2>Ligapfad</h2>${textButton("Meine Position","league-center")}</div>
+        <div class="league-path" tabindex="0" aria-label="Ligapfad, höchste Punktzahl zuerst"><ol>${stops.map(([points,stop],i)=>`<li class="league-stop${points<=self.points?" reached":""}" style="--gap:${Math.min(96,Math.round(((stops[i-1]?.[0] ?? points)-points)*.65))}px">${stop.level?`<div class="league-milestone" data-level="${stop.level}"><strong>◆ Level ${stop.level}</strong><span>${points} Punkte${leagueMedals[stop.level-1]?` · ${leagueMedals[stop.level-1]}`:""}</span></div>`:""}${stop.people.length?`<ul class="league-players">${stop.people.map(person=>`<li class="league-player${person.id===d.self.id?" league-self":""}">${profileImage(person.favoriteCatalogId,person.displayName)}<div><strong>${person.id===d.self.id?"Du":esc(person.displayName)}</strong><small>Platz ${person.rank} · ${person.points} Punkte</small></div></li>`).join("")}</ul>`:""}</li>`).join("")}</ol></div></section>
+        <details class="panel league-details" id="league-tasks"><summary>So bekommst du Punkte</summary><ul>${season.tasks.map(task=>{
+          const [name,help]=leagueCopy[task.kind];
+          const progress=task.kind==="activity" ? `${Math.min(season.activityDays,3)} von 3 Tagen` : `${task.count} / ${task.limit} ${task.weekly?"diese Woche":"diesen Monat"}`;
+          const action=task.count<task.limit && (task.kind==="sharing" || (task.kind==="favorite" && d.self.favoriteCatalogId)) ? button("Bestätigen","league-"+task.kind) : "";
+          const favoriteLink=task.kind==="favorite" && !d.self.favoriteCatalogId ? '<button type="button" class="btn btn-ghost" data-goto="account">Zum Profil</button>' : "";
+          return `<li><strong>${name} <span class="text-neon">+${task.points}</span></strong><span>${help} · ${progress}</span>${action}${favoriteLink}${task.kind==="shelf"?shelfForm:""}</li>`;
+        }).join("")}</ul><p class="hint">Die Woche beginnt montags. Wochenfortschritt startet auch am Monatsanfang neu. Für Punkte zählt der Tag der Bestätigung durch den Server (UTC). Bewertungen und Tags bleiben entsprechend deiner Freigabe privat. Die Liga sieht nur Gesamtpunkte, Level und Rang.</p></details>
+        <details class="panel league-details" id="league-ledger"><summary>Deine Punkte</summary>${season.events.length?`<ul>${season.events.map(e=>`<li><strong>+${e.points} · ${esc(leagueCopy[e.kind][0])}</strong><span>${esc(e.label)} · ${esc(e.day.slice(8,10))}.${esc(e.day.slice(5,7))}.</span></li>`).join("")}</ul>`:'<p class="hint">Du hast diesen Monat noch keine Punkte gesammelt.</p>'}</details>
+        ${seasonHistory(season)}`;
+    }
+    function centerLeague() {
+      const path=friendsRoot.querySelector(".league-path"), self=path?.querySelector(".league-self");
+      if (self) path.scrollTop+=self.getBoundingClientRect().top-path.getBoundingClientRect().top-(path.clientHeight-self.offsetHeight)/2;
     }
 
     function friendsContent(d) {
+      if (view === "league") return leaguePath(d);
       if (view === "home") return `${d.incoming.length ? `<button type="button" class="request-link" data-social="requests"><span>${d.incoming.length === 1 ? "Eine neue Anfrage" : d.incoming.length + " neue Anfragen"}</span><span aria-hidden="true">→</span></button>` : ""}${d.friends.length ? people(d.friends, "friends") : '<div class="social-empty"><h2>Noch keine Freunde</h2><p class="hint">Füge einen Freund per Code hinzu oder teile deinen eigenen Code.</p></div>'}${outgoing(d)}${league(d)}`;
       if (view === "requests") return `<h2>Eingegangen</h2>${d.incoming.length ? people(d.incoming, "incoming") : '<p class="hint">Keine offenen Anfragen.</p>'}${outgoing(d)}`;
       if (view === "add") return `<div class="social-options"><button type="button" class="option-row" data-social="code-entry"><span><strong>Code eingeben</strong><span class="hint">Einen Freund über seinen Code finden</span></span><span aria-hidden="true">→</span></button><button type="button" class="option-row" data-social="share-code"><span><strong>Eigenen Code teilen</strong><span class="hint">Deinen Freund einladen, dich hinzuzufügen</span></span><span aria-hidden="true">→</span></button></div>`;
@@ -199,14 +257,14 @@
       const saved=navigation.initial, owner=api.state.data?.self.id;
       if(navigation.page!==saved.page)return false;
       if(saved.page==="account" && saved.account?.owner===owner && saved.account.view==="edit")accountView="edit";
-      if(saved.page==="friends" && saved.social?.owner===owner && ["home","requests","add","code-entry","share-code","friend","compare"].includes(saved.social.view)) {
+      if(saved.page==="friends" && saved.social?.owner===owner && ["home","requests","add","code-entry","share-code","friend","compare","league"].includes(saved.social.view)) {
         view=saved.social.view;
         if(["friend","compare"].includes(view)){
           if(/^[a-z0-9]{15}$/.test(saved.social.target)){reloadDetail(saved.social.target);return true;}
           view="home";
         }
       }
-      render(true);navigation.restoreScroll();return false;
+      render(true);if(view==="league")centerLeague();navigation.restoreScroll();return false;
     }
 
     function render(force = false) {
@@ -220,13 +278,17 @@
         ++generation; return;
       }
       persistLocation();
-      title.textContent = ({home:"Freunde",requests:"Anfragen",add:"Hinzufügen","code-entry":"Freund finden","share-code":"Dein Code",friend:detail?.person.displayName,compare:"Vergleich"})[view] || "Freunde";
+      title.textContent = ({home:"Freunde",requests:"Anfragen",add:"Hinzufügen","code-entry":"Freund finden","share-code":"Dein Code",friend:detail?.person.displayName,compare:"Vergleich",league:"Freundesliga"})[view] || "Freunde";
       headingActions.innerHTML = view === "home" && s.phase === "ready" ? button("Hinzufügen", "add", "", true) : "";
       document.getElementById("account-title").textContent = accountView === "edit" ? "Profil bearbeiten" : "Profil";
       for (const [area, root] of [["friends", friendsRoot], ["account", accountRoot]]) {
         if (!force && (root.contains(document.activeElement) || (area==="account" && settingsRoot.contains(document.activeElement))) && document.activeElement.matches("input,select,textarea") && !busy) continue;
         const back = area === "friends" && view !== "home" ? textButton(view === "code-entry" || view === "share-code" ? "← Hinzufügen" : view === "compare" ? "← Sammlung" : "← Freunde", "back") : "";
+        const pathOffset=root.querySelector(".league-path")?.scrollTop;
+        const openDetails=[...root.querySelectorAll(".league-details[open]")].map(x=>x.id);
         root.innerHTML = back + messages(area) + (s.phase === "loading" && !s.data ? '<p class="hint" role="status">Wird geladen …</p>' : s.data ? (area === "friends" ? (["friend","compare"].includes(view) && !detail ? '<p role="status">Sammlung wird geladen …</p>' : friendsContent(s.data)) : accountContent(s.data)) : button("Erneut versuchen", "refresh"));
+        if (pathOffset!==undefined && root.querySelector(".league-path")) root.querySelector(".league-path").scrollTop=pathOffset;
+        for (const id of openDetails) {const details=root.querySelector("#"+id);if(details) details.open=true;}
         if(area==="account") {
           settingsRoot.replaceChildren();
           root.querySelectorAll('.sharing-card,.profile-feature-settings').forEach(node=>settingsRoot.append(node));
@@ -263,6 +325,10 @@
       if (busy) return;
       const d = api.state.data;
       if (!d && action !== "refresh") return;
+      if (action === "league-center") {centerLeague();return;}
+      if (action === "league-favorite" || action === "league-sharing") {
+        await run(async()=>{if ((await api.perform({action})).changed) notice="10 Punkte bestätigt.";},area);return;
+      }
       if(action === "compare-filter") { if(!["common","me","them"].includes(id))return;compareFilter=id;selectedCan="";render(true);friendsRoot.querySelector(`[data-social="compare-filter"][data-id="${id}"]`)?.focus();return; }
       if(action === "select-can") {selectedCan=id;render(true);[...friendsRoot.querySelectorAll('[data-social="select-can"]')].find(x=>x.dataset.id===id)?.focus();return;}
       if(action === "preview-award") {
@@ -270,9 +336,13 @@
         if(rule){awardQueue.push(rule);showAward();}return;
       }
       if (action === "back") { go(["code-entry","share-code"].includes(view) ? "add" : view === "compare" ? "friend" : "home"); return; }
-      if (["home","add","requests","code-entry","share-code","compare"].includes(action)) {
+      if (["home","add","requests","code-entry","share-code","compare","league"].includes(action)) {
         if (action === "add") { found = null; pendingCode = ""; }
         if (area === "account") navigateFriends(action); else go(action);
+        if (action === "league") centerLeague();
+        if (action === "compare" && d.leagueSeason && d.settings?.leagueEnabled && d.publication.shared && detail?.publication?.shared) {
+          api.recordComparison(detail.person.id);
+        }
         return;
       }
       if (action === "change-code") { found = null; go("code-entry"); return; }
@@ -313,6 +383,12 @@
     friendsRoot.addEventListener("click", onClick); accountEvents("click", onClick); headingActions.addEventListener("click", onClick);
     friendsRoot.addEventListener("input",e=>{if(e.target.id==="friend-code")pendingCode=e.target.value;});
     friendsRoot.addEventListener("submit", e => {
+      if (e.target.id==="league-shelf-form") {
+        e.preventDefault();
+        const target=e.target.elements.sort.value;
+        if (target) run(async()=>{if ((await api.perform({action:"league-shelf",target})).changed) notice="Sorte im Monatsregal.";}, "friends");
+        return;
+      }
       if (e.target.id !== "friend-search") return;
       e.preventDefault();
       if (busy) return;

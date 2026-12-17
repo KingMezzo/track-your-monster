@@ -9,7 +9,18 @@ module.exports = async function installAccountFlow({socket,cdp,evaluate,until,cl
   let settings={shareAchievements:false,leagueEnabled:false};
   const achievementDefinitions=[{slug:'first-find',title:'Erster Fund',description:'Eine Sorte dokumentiert',symbol:'*',rule:'collection_count',threshold:1}];
   let relation='incoming', ownName='', ownAvatar='can', ownFavorite='';
-  const socialState=()=>({settings,achievementDefinitions,league:settings.leagueEnabled && publication.shared?[{id,displayName:ownName||username,favoriteCatalogId:ownFavorite,varieties:2,rank:1}]:[],self:{id,displayName:ownName||username,avatar:ownAvatar,favoriteCatalogId:ownFavorite},code:'ABCDEFGHIJKLMNOP',publication,
+  const now=new Date(), month=now.toISOString().slice(0,7);
+  const endsAt=new Date(Date.UTC(now.getUTCFullYear(),now.getUTCMonth()+1,1)).toISOString();
+  const leagueEvents=[],shelf=[];
+  const tasks=()=>[['find',20,5],['rating',10,10],['tag',5,10],['shelf',20,5],['compare',10,1,true],['activity',10,1,true],['favorite',10,1],['sharing',10,1]].map(([kind,points,limit,weekly])=>({kind,points,limit,weekly,count:leagueEvents.filter(x=>x.kind===kind).length}));
+  function league(){
+    if (!settings.leagueEnabled || !publication.shared) return [];
+    const points=35+leagueEvents.reduce((sum,e)=>sum+e.points,0);
+    const people=[{id,displayName:ownName||username,favoriteCatalogId:ownFavorite,points,level:points>=40?2:1}];
+    if (relation==='accepted' && peerSettings.available!==false) people.push({...other,points:52,level:2});
+    return people.sort((a,b)=>b.points-a.points).map((person,i)=>({...person,rank:i+1}));
+  }
+  const socialState=()=>({settings,achievementDefinitions,league:league(),leagueSeason:{month,endsAt,levels:[0,40,80,140,200],activityDays:1,shelf,events:leagueEvents,tasks:tasks(),history:[{month:'2026-01',points:100,level:3,rank:2,participants:3}]},self:{id,displayName:ownName||username,avatar:ownAvatar,favoriteCatalogId:ownFavorite},code:'ABCDEFGHIJKLMNOP',publication,
     friends:relation==='accepted' && peerSettings.available!==false?[{...other,shared:true,publishedAt:'2026-12-13T10:00:00Z'}]:[],incoming:relation==='incoming'?[other]:[],outgoing:relation==='outgoing'?[other]:[],blocks:relation==='blocked'?[other]:[]});
   socket.addEventListener('message',async event=>{
     const message=JSON.parse(event.data);
@@ -37,6 +48,14 @@ module.exports = async function installAccountFlow({socket,cdp,evaluate,until,cl
       else if(body.action==='lookup')data={person:other,relationship:relation==='accepted'?'accepted':relation==='none'?'none':'pending',direction:relation};
       else if(body.action==='view')data={person:other,publication:{shared:true,shareReviews:peerSettings.reviews,publishedAt:'2026-12-13T10:00:00Z',entries:[{key:'catalog:original',catalogId:'original',name:'Original',rating:5,tags:['Fruchtig']},{key:'catalog:mango-loco',catalogId:'mango-loco',name:'Mango Loco',rating:0,tags:[]},{key:'custom:other',catalogId:'',name:'Eigene Sorte',rating:3,tags:[]}].map(x=>peerSettings.reviews?x:{key:x.key,catalogId:x.catalogId,name:x.name})}};
       else if(body.action==='social-settings'){settings={shareAchievements:body.shareAchievements,leagueEnabled:body.leagueEnabled};data={saved:true};}
+      else if(body.action==='league-sync'){data={changed:false};}
+      else if(body.action==='league-shelf' && !shelf.includes(body.target)){
+        shelf.push(body.target);leagueEvents.push({kind:'shelf',label:'Original',points:20,day:now.toISOString().slice(0,10)});data={changed:true};
+      }
+      else if(body.action==='league-compare' && !leagueEvents.some(x=>x.kind==='compare')){
+        leagueEvents.push({kind:'compare',label:'Dosenvergleich geöffnet',points:10,day:now.toISOString().slice(0,10)});data={changed:true};
+      }
+      else if(body.action.startsWith('league-')){data={changed:false};}
       else if(body.action==='profile'){ownName=body.displayName;ownAvatar=body.avatar;ownFavorite=body.favoriteCatalogId;data={saved:true};}
       else if(body.action==='publish'){publication={...body,shared:true,revision:body.revision+1,publishedAt:'2026-12-13T10:00:00Z'};data={publication};}
       else if(body.action==='revoke'){publication={revision:publication.revision+1,source:'',shared:false,shareReviews:false,entries:[],publishedAt:''};data={publication};}

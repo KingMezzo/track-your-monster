@@ -3,7 +3,7 @@ const fs=require('node:fs'),path=require('node:path'),os=require('node:os'),net=
 const {spawn}=require('node:child_process');const assert=require('node:assert/strict');
 const root=path.resolve(__dirname,'..'), temp=fs.mkdtempSync(path.join(os.tmpdir(),'tym-friends-'));
 const hooks=path.join(temp,'hooks'), migrations=path.join(temp,'migrations');fs.mkdirSync(hooks);fs.mkdirSync(migrations);
-for(const name of ['friends.pb.js','friends-lib.js','barcode-reviews.pb.js'])fs.copyFileSync(path.join(root,'pb_hooks',name),path.join(hooks,name));
+for(const name of ['friends.pb.js','friends-lib.js','barcode-reviews.pb.js','league-lib.js'])fs.copyFileSync(path.join(root,'pb_hooks',name),path.join(hooks,name));
 fs.writeFileSync(path.join(hooks,'rollback.pb.js'),`onRecordDelete(e=>{if(e.record.getBool('blockDeletion'))throw new Error('test rollback');return e.next();},'member_preferences');`);
 const schema=JSON.parse(fs.readFileSync(path.join(root,'schema/friends.json'),'utf8'));
 const importSchema=structuredClone(schema);
@@ -14,6 +14,7 @@ for(const c of importSchema)assert.equal(new Set(c.fields.map(f=>f.id)).size,c.f
 // The isolated base schema includes the existing social tables before feature migration.
 fs.copyFileSync(path.join(root,'pb_migrations','1797400000_social_features.js'),path.join(migrations,'1797400000_social_features.js'));
 fs.copyFileSync(path.join(root,'pb_migrations','1797500000_barcode_reviews.js'),path.join(migrations,'1797500000_barcode_reviews.js'));
+fs.copyFileSync(path.join(root,'pb_migrations','1797600000_monthly_league.js'),path.join(migrations,'1797600000_monthly_league.js'));
 // Preserve migrated fields when exercising the repeatable Dashboard import below.
 const profileSchema=importSchema.find(c=>c.name==='friend_profiles');
 profileSchema.fields.push({id:'boolsharemedals',name:'shareAchievements',type:'bool'},{id:'boolleagueon01',name:'leagueEnabled',type:'bool'});
@@ -98,12 +99,49 @@ const social=(token,body,status)=>call('/api/tym/friends',token,body,status);
   assert.ok((await social(b,{action:'view',target:aid})).achievements.some(x=>x.slug==='legendary-find'),'database rarity change updates medals');
   await call('/api/collections/achievement_definitions/records',admin.token,{slug:'test-new',title:'New database badge',description:'Editable',symbol:'X',active:true,rule:'collection_count',threshold:1});
   assert.ok((await social(b,{action:'view',target:aid})).achievements.some(x=>x.slug==='test-new'),'new database definition needs no app change');
-  assert.equal((await social(a)).league[0].varieties,1,'custom entries do not inflate league');
+  assert.equal((await social(a)).league[0].points,0,'existing collection does not earn retroactive points');
   await social(b,{...body,shareReviews:false,entries:[body.entries[0]]});
   await social(b,{action:'social-settings',shareAchievements:false,leagueEnabled:true});
   const league=(await social(a)).league;assert.equal(league.length,2);assert.ok(league.every(x=>x.rank===1),'ties have equal rank');
+  for (const table of ['league_collections','league_seasons']) await call('/api/collections/'+table+'/records',c,undefined,403);
+  const baseline={action:'league-sync',source:body.source,revision:1,entries:[{id:'original',rated:false,tagged:false}]};
+  assert.equal((await social(b,baseline)).changed,false,'first sync establishes a baseline');
+  const reviewed={...baseline,entries:[{id:'original',rated:true,tagged:true}]};
+  assert.equal((await social(b,reviewed)).changed,true,'private review flags earn points');
+  assert.equal((await social(b,reviewed)).changed,false,'retries do not add points');
+  await social(b,{...reviewed,revision:0},409);
+  await social(b,{...reviewed,entries:[{id:'foreign',rated:true,tagged:false}]},400);
+  await social(b,{action:'league-shelf',target:'original'});
+  assert.equal((await social(b,{action:'league-shelf',target:'original'})).changed,false);
+  await social(b,{action:'league-compare',target:aid});
+  await social(b,{action:'league-compare',target:users.charlie.record.id},403);
+  const points=await social(b);
+  assert.equal(points.league[0].points,45);
+  assert.equal(points.league[0].level,2);
+  assert.equal(points.leagueSeason.activityDays,1,'multiple actions on one day count once');
+  assert.equal(points.leagueSeason.events.reduce((sum,e)=>sum+e.points,0),45);
+  assert.deepEqual((await social(a)).leagueSeason.events,[],'other users never see the points history');
+  assert.equal((await social(a,{action:'view',target:bid})).publication.entries[0].rating,undefined);
+  const past=new Date(points.leagueSeason.month+'-01T00:00:00Z');past.setUTCMonth(past.getUTCMonth()-1);
+  const month=past.toISOString().slice(0,7);
+  await call('/api/collections/league_seasons/records',admin.token,{owner:aid,month,points:100,events:[]});
+  await call('/api/collections/league_seasons/records',admin.token,{owner:bid,month,points:140,events:[]});
   await social(b,{action:'social-settings',shareAchievements:false,leagueEnabled:false});
   assert.equal((await social(a)).league.length,1,'opting out removes friend');
+  assert.deepEqual((await social(a)).leagueSeason.history[0],{month,points:100,level:3,rank:2,participants:2});
+  await social(b,{action:'league-shelf',target:'original'},403);
+  await social(b,{action:'social-settings',shareAchievements:false,leagueEnabled:true});
+  assert.equal((await social(b)).league[0].points,45,'rejoining keeps current points');
+  await social(c,{...body,entries:[]});
+  await social(c,{action:'social-settings',shareAchievements:false,leagueEnabled:true});
+  await social(c,{...baseline,entries:[]});
+  await social(c,{...body,revision:1,entries:[{...body.entries[0],rating:0,tags:[]}]});
+  const found={...baseline,revision:2};
+  assert.equal((await social(c,found)).changed,false,'unverified finds do not earn points');
+  await social(c,{action:'barcode-submit',barcode:'12345678',catalogId:'original'});
+  assert.equal((await social(c,found)).changed,true,'a newly verified sort earns points');
+  assert.equal((await social(c,found)).changed,false,'verified finds count once');
+  assert.equal((await social(c)).league[0].points,20);
   await social(a,{action:'social-settings',shareAchievements:'yes',leagueEnabled:true},400);
   await social(a,body,409);
   const noReviews=await social(a,{...body,revision:1,shareReviews:false});assert.equal(noReviews.publication.entries[0].rating,undefined);
@@ -134,7 +172,7 @@ const social=(token,body,status)=>call('/api/tym/friends',token,body,status);
   await blockDeletion(false);
   const deleted=await social(a,{action:'delete-account',password:'Test-only-password-123'});assert.equal(deleted.deleted,true);
   await social(a,undefined,401);assert.equal((await social(b)).friends.length,0);
-  for(const name of ['member_profiles','member_preferences','friend_profiles','friend_publications']) {
+  for(const name of ['member_profiles','member_preferences','friend_profiles','friend_publications','league_collections','league_seasons']) {
     const records=await call('/api/collections/'+name+'/records?perPage=100',admin.token);
     assert.ok(records.items.every(x=>x.owner!==aid),name+' deleted owner data');
   }

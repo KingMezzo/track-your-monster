@@ -4,6 +4,7 @@ const own = (app, table, owner) => find(app, table, "owner = {:owner}", {owner})
 const create = (app, table, values) => { const r = new Record(app.findCollectionByNameOrId(table)); r.load(values); app.save(r); return r; };
 const avatars = ["can", "star", "leaf", "bolt"];
 const tags = ["Fruchtig", "Süß", "Sauer", "Herb", "Würzig", "Erfrischend", "Zu süß", "Top Sorte", "Nie wieder"];
+const monthly = require("./league-lib.js");
 function identity(app, id, minimal) {
   const member = app.findRecordById("members", id), p = own(app, "member_profiles", id);
   return {id, displayName:p?.getString("displayName") || member.getString("username"),
@@ -54,6 +55,21 @@ function medals(app,id,rules) {
   const pub=publication(app,id,false);
   return features(app,id).shareAchievements && pub?.shared ? earned(app,qualified(app,id,pub.entries),rules) : null;
 }
+function contacts(app,id) {
+  return find(app,"friend_links","(a = {:id} || b = {:id}) && status = 'accepted'",{id})
+    .filter(r => !blocked(r)).map(r => r.getString("a")===id ? r.getString("b") : r.getString("a"));
+}
+function leaguePeople(app,id,friendIds) {
+  if (!features(app,id).leagueEnabled || !publication(app,id,false)?.shared) return [];
+  return [identity(app,id,false),...friendIds.flatMap(friend => {
+    if (!features(app,friend).leagueEnabled || !publication(app,friend,false)?.shared) return [];
+    return [identity(app,friend,false)];
+  })];
+}
+function closeSeasons(app,owners,now) {
+  const period=monthly.period(now);
+  for (const id of new Set(owners)) monthly.freeze(app,id,leaguePeople(app,id,contacts(app,id)),period);
+}
 function overview(app, id) {
   const friends=[], incoming=[], outgoing=[], blocks=[], rules=definitions(app);
   for (const r of find(app, "friend_links", "a = {:id} || b = {:id}", {id})) {
@@ -70,13 +86,9 @@ function overview(app, id) {
   }
   for (const list of [friends,incoming,outgoing,blocks]) list.sort((a,b)=>a.displayName.localeCompare(b.displayName));
   const settings=features(app,id), pub=publication(app,id,true);
-  const participants=settings.leagueEnabled && pub.shared ? [
-    {...identity(app,id,false),varieties:new Set(qualified(app,id,pub.entries).filter(x=>x.catalogId).map(x=>x.catalogId)).size},
-    ...friends.filter(p=>p.leagueEnabled && p.shared).map(p=>({...p,varieties:new Set(qualified(app,p.id,publication(app,p.id,false).entries).filter(x=>x.catalogId).map(x=>x.catalogId)).size}))
-  ].sort((a,b)=>b.varieties-a.varieties || a.displayName.localeCompare(b.displayName)) : [];
-  let rank=0,previous=-1;
-  const league=participants.map((p,i)=>{if(p.varieties!==previous)rank=i+1;previous=p.varieties;return {id:p.id,displayName:p.displayName,favoriteCatalogId:p.favoriteCatalogId,varieties:p.varieties,rank};});
-  return {barcodeReviews:find(app,"barcode_reviews","owner = {:id}",{id}).map(r=>({barcode:r.getString("barcode"),catalogId:r.getString("catalogId"),status:r.getString("status")})),settings,achievementDefinitions:rules,league,self:identity(app,id,false), code:social(app,id).getString("code"), publication:publication(app,id,true), friends,incoming,outgoing,blocks};
+  const self=identity(app,id,false);
+  const people=settings.leagueEnabled && pub.shared ? [self,...friends.filter(p=>p.leagueEnabled && p.shared)] : [];
+  return {barcodeReviews:find(app,"barcode_reviews","owner = {:id}",{id}).map(r=>({barcode:r.getString("barcode"),catalogId:r.getString("catalogId"),status:r.getString("status")})),settings,achievementDefinitions:rules,...monthly.overview(app,id,people,new Date()),self,code:social(app,id).getString("code"),publication:pub,friends,incoming,outgoing,blocks};
 }
 function lookup(app,id,code) {
   if (typeof code !== "string" || !/^[A-Z0-9]{16}$/.test(code)) throw new BadRequestError("Dieser Code ist nicht verfügbar.");
@@ -115,12 +127,13 @@ function entries(app, input, reviews) {
   }).sort((a,b)=>a.key.localeCompare(b.key));
 }
 function act(app,id,body) {
-  const action=body.action;
+  const action=body.action, now=new Date();
   if(action==="delete-account") {
     if(Object.keys(body).some(k=>!["action","password"].includes(k)))throw new BadRequestError("Ungültige Kontoaktion.");
     const member=app.findRecordById("members",id);
     if(typeof body.password!=="string" || body.password.length>128 || !member.validatePassword(body.password))throw new BadRequestError("Passwort stimmt nicht.");
-    for(const table of ["member_profiles","member_preferences","friend_profiles","friend_publications","barcode_reviews"]) {
+    closeSeasons(app,contacts(app,id),now);
+    for(const table of ["member_profiles","member_preferences","friend_profiles","friend_publications","barcode_reviews","league_collections","league_seasons"]) {
       for(const row of find(app,table,"owner = {:id}",{id}))app.delete(row);
     }
     for(const row of find(app,"friend_links","a = {:id} || b = {:id} || sender = {:id}",{id}))app.delete(row);
@@ -145,10 +158,39 @@ function act(app,id,body) {
     if(!r || blocked(r) || r.getString("status")!=="accepted") throw new ForbiddenError("Dieses Profil ist nicht mehr verfügbar.");
     return {achievements:medals(app,body.target,definitions(app)),person:identity(app,body.target,false), publication:publication(app,body.target,false)};
   }
+  if (["league-sync","league-shelf","league-compare","league-favorite","league-sharing"].includes(action)) {
+    const pub=publication(app,id,true);
+    if (!features(app,id).leagueEnabled || !pub.shared) throw new ForbiddenError("Aktiviere zuerst die Freundesliga.");
+    if (action==="league-sync") {
+      const verified=new Set(qualified(app,id,pub.entries).map(x=>x.catalogId));
+      return monthly.sync(app,id,pub,body,verified,now);
+    }
+    if (action==="league-shelf") {
+      const product=pub.entries.find(x=>x.catalogId && x.catalogId===body.target);
+      if (!product) throw new BadRequestError("Diese Sorte ist nicht in deiner geteilten Sammlung.");
+      return monthly.score(app,id,now,(award,active) => {if (award("shelf",product.catalogId,product.name)) active();});
+    }
+    if (action==="league-compare") {
+      if (typeof body.target!=="string" || !contacts(app,id).includes(body.target) || !publication(app,body.target,false)?.shared) {
+        throw new ForbiddenError("Dieser Dosenvergleich ist nicht verfügbar.");
+      }
+      return monthly.score(app,id,now,(award,active) => {award("compare","compare","Dosenvergleich geöffnet");active();});
+    }
+    const favorite=action==="league-favorite";
+    if (favorite && !identity(app,id,false).favoriteCatalogId) throw new BadRequestError("Wähle zuerst dein Lieblingsmonster im Profil.");
+    return monthly.score(app,id,now,(award,active) => {
+      if (award(favorite ? "favorite" : "sharing",action,favorite ? "Lieblingsmonster bestätigt" : "Sammlungsfreigabe bestätigt")) active();
+    });
+  }
   if(action==="social-settings") {
     if(typeof body.shareAchievements!=="boolean" || typeof body.leagueEnabled!=="boolean" || Object.keys(body).some(k=>!["action","shareAchievements","leagueEnabled"].includes(k)))throw new BadRequestError("Ungültige Einstellungen.");
     if(body.leagueEnabled && !publication(app,id,true).shared)throw new BadRequestError("Für die Liga zuerst die Sammlung freigeben.");
-    const record=social(app,id);record.load({shareAchievements:body.shareAchievements,leagueEnabled:body.leagueEnabled});app.save(record);return {saved:true};
+    const record=social(app,id);
+    if (record.getBool("leagueEnabled")!==body.leagueEnabled) {
+      closeSeasons(app,[id,...contacts(app,id)],now);
+      monthly.resetSource(app,id);
+    }
+    record.load({shareAchievements:body.shareAchievements,leagueEnabled:body.leagueEnabled});app.save(record);return {saved:true};
   }
   if(action==="profile") {
     if(typeof body.displayName!=="string" || body.displayName.trim().length>32 || !avatars.includes(body.avatar) || typeof body.favoriteCatalogId!=="string") throw new BadRequestError("Bitte prüfe dein Profil.");
@@ -160,15 +202,21 @@ function act(app,id,body) {
     let p=own(app,"friend_publications",id);
     const revision=p?.getInt("revision") || 0;
     if(body.revision!==revision) throw new ApiError(409,"Der Freigabestand hat sich geändert. Bitte prüfe die Vorschau erneut.");
+    const wasShared=!!p?.getBool("shared");
+    const sourceChanged=!!p?.getString("source") && p.getString("source")!==body.source;
     if(action==="publish") {
       if(typeof body.source!=="string" || !/^[a-z0-9-]{20,80}$/.test(body.source) || typeof body.shareReviews!=="boolean") throw new BadRequestError("Bitte prüfe die Freigabe.");
       if(p?.getString("source") && p.getString("source")!==body.source && body.takeover!==true) throw new ApiError(409,"Ein anderes Gerät veröffentlicht. Bitte bestätige den Gerätewechsel.");
       const snapshot=JSON.stringify(entries(app,body.entries,body.shareReviews));
       const changed=!p?.getBool("shared") || p.getString("snapshot")!==snapshot || p.getBool("shareReviews")!==body.shareReviews;
+      if (!wasShared) closeSeasons(app,[id,...contacts(app,id)],now);
+      if (sourceChanged) monthly.resetSource(app,id);
       if(!p)p=create(app,"friend_publications",{owner:id,revision:0});
       p.load({source:body.source,shared:true,shareReviews:body.shareReviews,snapshot,revision:revision+1,
         publishedAt:changed ? new Date().toISOString() : p.getString("publishedAt")});
     } else {
+      if (wasShared) closeSeasons(app,[id,...contacts(app,id)],now);
+      monthly.resetSource(app,id);
       if(!p)p=create(app,"friend_publications",{owner:id});
       p.load({shared:false,shareReviews:false,snapshot:"[]",source:"",publishedAt:"",revision:revision+1});
     }
@@ -189,6 +237,9 @@ function act(app,id,body) {
   let r=relation(app,id,body.target);
   if(!r)throw new ForbiddenError("Dieser Kontakt ist nicht verfügbar.");
   const status=r.getString("status"), sender=r.getString("sender");
+  if (action==="accept" || (status==="accepted" && ["remove","block"].includes(action))) {
+    closeSeasons(app,[id,body.target],now);
+  }
   if(action==="unblock") { if(!blockedBy(r,id))throw new ForbiddenError();r.set(r.getString("a")===id?"blockA":"blockB",false); }
   else if(action==="block") { r.set(r.getString("a")===id?"blockA":"blockB",true);r.set("status","");r.set("sender",""); }
   else {
