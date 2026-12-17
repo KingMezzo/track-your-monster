@@ -4,6 +4,8 @@
     const api = window.MonsterFriends;
     const friendsRoot = document.getElementById("friends-root");
     const accountRoot = document.getElementById("account-social-root");
+    const settingsRoot=document.getElementById("settings-social-root");
+    const accountEvents=(name,handler)=>[accountRoot,settingsRoot].forEach(root=>root.addEventListener(name,handler));
     const title = document.getElementById("friends-title");
     const headingActions = document.getElementById("friends-heading-actions");
     const navigation = window.MonsterNavigation;
@@ -113,10 +115,10 @@
     document.addEventListener("click",()=>setTimeout(showAward,0));
     function socialFeatures(d) {
       const settings=d.settings || {};
-      return `<section class="panel"><h2>Deine Abzeichen</h2>${medalCards(d.achievementDefinitions || [],eligibleEntries())}<p class="hint">Freunde sehen Abzeichen nur bei geteilter Sammlung und aktivierter Sichtbarkeit.</p></section><section class="panel"><h2>Freundesfeatures</h2><form id="social-settings"><label class="sharing-setting"><span>Abzeichen für Freunde sichtbar</span><input type="checkbox" name="shareAchievements" ${settings.shareAchievements?'checked':''}></label><label class="sharing-setting"><span>An der dauerhaften Freundesliga teilnehmen</span><input type="checkbox" name="leagueEnabled" ${settings.leagueEnabled?'checked':''} ${!d.publication.shared?'disabled':''}></label>${!d.publication.shared?'<p class="hint">Für die Liga zuerst die Sammlung teilen.</p>':''}<button type="submit" class="btn btn-neon">Freundesfeatures speichern</button></form></section>`;
+      return `<section class="panel"><h2>Deine Abzeichen</h2>${medalCards(d.achievementDefinitions || [],eligibleEntries())}<p class="hint">Freunde sehen Abzeichen nur bei geteilter Sammlung und aktivierter Sichtbarkeit.</p></section><section class="panel profile-feature-settings"><h2>Freundesfeatures</h2><form id="social-settings"><label class="sharing-setting"><span>Abzeichen für Freunde sichtbar</span><input type="checkbox" name="shareAchievements" ${settings.shareAchievements?'checked':''}></label><label class="sharing-setting"><span>An der dauerhaften Freundesliga teilnehmen</span><input type="checkbox" name="leagueEnabled" ${settings.leagueEnabled?'checked':''} ${!d.publication.shared?'disabled':''}></label>${!d.publication.shared?'<p class="hint">Für die Liga zuerst die Sammlung teilen.</p>':''}<button type="submit" class="btn btn-neon">Freundesfeatures speichern</button></form></section>`;
     }
     function league(d) {
-      if(!d.settings?.leagueEnabled || !d.publication.shared)return '<section class="panel"><h2>Freundesliga</h2><p class="hint">Aktiviere die Teilnahme in deinem Profil, sobald deine Sammlung geteilt ist.</p></section>';
+      if(!d.settings?.leagueEnabled || !d.publication.shared)return '<section class="panel"><h2>Freundesliga</h2><p class="hint">Aktiviere die Teilnahme in den Einstellungen, sobald deine Sammlung geteilt ist.</p></section>';
       return `<section class="panel"><h2>Freundesliga</h2><ol class="league-list">${(d.league || []).map(x=>`<li><span class="league-rank">${x.rank}</span>${profileImage(x.favoriteCatalogId,x.displayName)}<strong>${esc(x.displayName)}${x.id===d.self.id?' (Du)':''}</strong><span>${varietyCount(x.varieties)}</span></li>`).join('')}</ol></section>`;
     }
 
@@ -212,7 +214,7 @@
       const scroll=window.scrollY;
       friendsRoot.classList.toggle("hidden", guest);
       if (guest) {
-        friendsRoot.replaceChildren(); accountRoot.replaceChildren(); headingActions.replaceChildren();
+        friendsRoot.replaceChildren(); accountRoot.replaceChildren(); settingsRoot.replaceChildren(); headingActions.replaceChildren();
         detail = found = null; detailTarget="";view = "home"; accountView = "profile"; title.textContent = "Freunde";
         document.getElementById("account-title").textContent = "Konto & Freigaben";
         ++generation; return;
@@ -220,11 +222,16 @@
       persistLocation();
       title.textContent = ({home:"Freunde",requests:"Anfragen",add:"Hinzufügen","code-entry":"Freund finden","share-code":"Dein Code",friend:detail?.person.displayName,compare:"Vergleich"})[view] || "Freunde";
       headingActions.innerHTML = view === "home" && s.phase === "ready" ? button("Hinzufügen", "add", "", true) : "";
-      document.getElementById("account-title").textContent = accountView === "edit" ? "Profil bearbeiten" : "Mein Konto";
+      document.getElementById("account-title").textContent = accountView === "edit" ? "Profil bearbeiten" : "Profil";
       for (const [area, root] of [["friends", friendsRoot], ["account", accountRoot]]) {
-        if (!force && root.contains(document.activeElement) && document.activeElement.matches("input,select,textarea") && !busy) continue;
+        if (!force && (root.contains(document.activeElement) || (area==="account" && settingsRoot.contains(document.activeElement))) && document.activeElement.matches("input,select,textarea") && !busy) continue;
         const back = area === "friends" && view !== "home" ? textButton(view === "code-entry" || view === "share-code" ? "← Hinzufügen" : view === "compare" ? "← Sammlung" : "← Freunde", "back") : "";
         root.innerHTML = back + messages(area) + (s.phase === "loading" && !s.data ? '<p class="hint" role="status">Wird geladen …</p>' : s.data ? (area === "friends" ? (["friend","compare"].includes(view) && !detail ? '<p role="status">Sammlung wird geladen …</p>' : friendsContent(s.data)) : accountContent(s.data)) : button("Erneut versuchen", "refresh"));
+        if(area==="account") {
+          settingsRoot.replaceChildren();
+          root.querySelectorAll('.sharing-card,.profile-feature-settings').forEach(node=>settingsRoot.append(node));
+          if(navigation.page==="settings")root.querySelectorAll('#account-notice,.account-message').forEach(node=>settingsRoot.prepend(node));
+        }
         root.setAttribute("aria-busy", String(busy || s.phase === "loading"));
         if (busy) root.querySelectorAll("button,input,select").forEach(el => el.disabled = true);
       }
@@ -237,7 +244,7 @@
     async function run(fn, area) {
       if (busy) return;
       busy = true; error = notice = ""; messageArea = area;
-      for (const root of [friendsRoot, accountRoot, headingActions]) root.querySelectorAll("button,input,select").forEach(el => el.disabled = true);
+      for (const root of [friendsRoot, accountRoot, settingsRoot, headingActions]) root.querySelectorAll("button,input,select").forEach(el => el.disabled = true);
       const ticket = generation;
       try { await fn(); } catch (e) { if (ticket === generation && e.name !== "AbortError") error = e.message; }
       finally { if (ticket === generation) { busy = false; render(true); } }
@@ -292,9 +299,9 @@
 
     function onClick(e) {
       const b = e.target.closest("[data-social]");
-      if (b) dispatch(b.dataset.social,b.dataset.id,accountRoot.contains(b) ? "account" : "friends");
+      if (b) dispatch(b.dataset.social,b.dataset.id,(accountRoot.contains(b) || settingsRoot.contains(b)) ? "account" : "friends");
     }
-    friendsRoot.addEventListener("click", onClick); accountRoot.addEventListener("click", onClick); headingActions.addEventListener("click", onClick);
+    friendsRoot.addEventListener("click", onClick); accountEvents("click", onClick); headingActions.addEventListener("click", onClick);
     friendsRoot.addEventListener("input",e=>{if(e.target.id==="friend-code")pendingCode=e.target.value;});
     friendsRoot.addEventListener("submit", e => {
       if (e.target.id !== "friend-search") return;
@@ -303,7 +310,7 @@
       pendingCode = document.getElementById("friend-code").value.replace(/[\s-]/g, "").toUpperCase(); found = null;
       run(async () => { found = await api.perform({action:"lookup",code:pendingCode}); }, "friends");
     });
-    accountRoot.addEventListener("submit", e => {
+    accountEvents("submit", e => {
       if(e.target.id === "social-settings") {
         e.preventDefault();if(busy)return;
         const form=e.target;
@@ -320,8 +327,8 @@
     function captureProfile() {
       if(accountView==="edit" && document.getElementById("friend-name"))profileDraft={displayName:document.getElementById("friend-name").value,favoriteCatalogId:document.getElementById("friend-favorite").value};
     }
-    accountRoot.addEventListener("input",captureProfile);
-    accountRoot.addEventListener("change", e => {
+    accountEvents("input",captureProfile);
+    accountEvents("change", e => {
       captureProfile();
       if (["friend-collection","friend-reviews"].includes(e.target.id)) {
         const p = api.state.data.publication;

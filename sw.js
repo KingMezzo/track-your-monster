@@ -1,6 +1,6 @@
 ﻿/* Bump the version whenever the app shell or the local catalog changes. */
 importScripts('./config.js');
-const CACHE = 'monster-app-v20';
+const CACHE = 'monster-app-v21';
 const CATALOG_IMAGES = 'monster-catalog-images-v1';
 const CATALOG_ORIGIN = new URL(globalThis.MonsterConfig.apiBase).origin;
 const ROOT = new URL('./', self.location.href);

@@ -685,3 +685,17 @@ button.vending-slot.slot-selected {background:radial-gradient(ellipse at center,
 @keyframes trophy-twinkle {from{opacity:.25;transform:scale(.7) rotate(-12deg)}to{opacity:1;transform:scale(1.1) rotate(12deg)}}
 @media(max-height:650px){.award-scene {padding:20px}.award-stage {height:185px}.trophy-large {height:185px;width:180px}.trophy-large .trophy-core {font-size:43px}.award-copy h2 {font-size:1.9rem}.award-copy p {margin-bottom:16px}}
 @media(prefers-reduced-motion:reduce){.award-dialog,.award-dialog::backdrop,.award-dialog *,.award-dialog *::before,.award-dialog *::after,.medal-card::after,.medal-earned:hover::after {animation:none!important;transition:none!important}.award-particles {display:none}.medal-card,.trophy-art {transition:none}.medal-earned:hover,.medal-replay:hover .trophy-art,.medal-replay:active .trophy-art {transform:none}}
+
+/* Stable layouts and lightweight transitions. */
+html {scrollbar-gutter:stable}
+#catalog-to-scan {display:flex;margin:20px auto 0}
+.haptics-setting {display:flex;align-items:center;justify-content:space-between;gap:16px}.haptics-setting input {width:24px;height:24px;accent-color:var(--neon)}
+.header-health {margin-left:auto}.header-caffeine {margin-left:auto}
+.modal:not(.hidden) {animation:popup-shade .18s ease-out}.modal:not(.hidden)>.modal-card {animation:popup-enter .24s cubic-bezier(.16,1,.3,1)}
+details[open]>*:not(summary) {animation:appear .2s ease-out}
+@keyframes popup-enter {from{opacity:0;transform:translateY(14px) scale(.97)}to{opacity:1;transform:none}}
+@keyframes popup-shade {from{background-color:#0000}to{background-color:#0009}}
+@media(max-width:760px){.app-header {flex-wrap:nowrap;gap:8px}.header-caffeine {margin-left:auto}.header-health {margin-left:0}.app-header .header-settings {min-width:40px;width:40px;height:44px;padding:8px}.app-header .brand-type strong {font-size:1.35rem}.app-header .brand {gap:7px}.app-header .brand-mark {width:20px;gap:3px}.app-header .brand-mark i {width:5px}.app-header .chip {padding:8px 5px;font-size:.68rem}.brand-type>span {font-size:.5rem}}
+@media(prefers-reduced-motion:reduce){.modal:not(.hidden),.modal:not(.hidden)>.modal-card,details[open]>*:not(summary){animation:none}}
+
+.app-header>.header-settings:not(.header-health){order:3}.header-health{order:2}.app-header .header-caffeine{order:1}

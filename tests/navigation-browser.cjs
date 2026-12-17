@@ -1,6 +1,6 @@
 module.exports=async({cdp,evaluate,until,click,assert})=>{
   for(const page of ['scan','catalog','vault','health','settings','account']){
-    await click(page==='settings'?'.header-settings':page==='account'?'.settings-account-link':'[data-view="'+page+'"]');
+    await click(page==='settings'?'.header-settings':page==='health'?'[data-goto="health"]':page==='account'?'[data-view="account"]':'[data-view="'+page+'"]');
     await evaluate('window.scrollTo({top:180,behavior:"instant"});MonsterNavigation.remember();window.__beforeReload=true;');
     const position=await evaluate('scrollY');
     await cdp('Page.reload');
@@ -8,8 +8,8 @@ module.exports=async({cdp,evaluate,until,click,assert})=>{
     assert.ok(Math.abs((await evaluate('scrollY'))-position)<=2,'restored scroll in '+page);
     assert.equal(await evaluate('document.body.classList.contains("scanner-active")'),false,'reload never restarts camera');
   }
-  await click('[data-view="catalog"]');await click('[data-view="health"]');
-  const length=await evaluate('history.length');await click('[data-view="health"]');
+  await click('[data-view="catalog"]');await click('[data-goto="health"]');
+  const length=await evaluate('history.length');await click('[data-goto="health"]');
   assert.equal(await evaluate('history.length'),length,'current tab creates no duplicate history entry');
   await evaluate('history.back()');await until('!document.querySelector("#view-catalog").classList.contains("hidden") && !MonsterNavigation.restoring');
   await evaluate('history.forward()');await until('!document.querySelector("#view-health").classList.contains("hidden") && !MonsterNavigation.restoring');
