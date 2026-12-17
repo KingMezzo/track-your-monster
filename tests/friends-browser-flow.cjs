@@ -128,6 +128,8 @@ module.exports=async({cdp,evaluate,until,click,input,screenshot,assert,calls,pee
   assert.equal(calls.filter(c=>c.body.action==='social-settings').at(-1).body.leagueEnabled,true);
   await home();
   assert.match(await evaluate('document.querySelector(".league-score").textContent'),/35 Punkte/);
+  assert.equal(await evaluate('document.querySelectorAll(".league-flames .league-flame").length'),7);
+  assert.equal(await evaluate('document.querySelectorAll(".league-flames .lit").length'),0);
   await action('league');
   assert.equal(await evaluate('document.querySelectorAll(".league-player").length'),2);
   assert.equal(await evaluate('document.querySelector(".league-self strong").textContent'),'Du');
@@ -135,11 +137,15 @@ module.exports=async({cdp,evaluate,until,click,input,screenshot,assert,calls,pee
   await click('#league-tasks summary');
   await evaluate('document.querySelector("#league-shelf-sort").selectedIndex=1;document.querySelector("#league-shelf-form").requestSubmit()');
   await until('document.querySelector(".league-score").textContent.includes("55 Punkte")');
+  await until('document.querySelector(".award-dialog[open] h2")?.textContent==="Flamme entfacht"');
+  await click('.award-dialog button');
   assert.match(await evaluate('document.querySelector(".league-self small").textContent'),/Platz 1/);
   assert.match(await evaluate('document.querySelector("#league-ledger").textContent'),/Original/);
   assert.match(await evaluate('document.querySelector("#league-history").textContent'),/Bronze/);
   assert.equal(await evaluate('document.querySelector("#league-tasks").open'),true);
   await evaluate('history.back()');await until('document.querySelector("#friends-title").textContent==="Freunde" && !MonsterNavigation.restoring');
+  assert.equal(await evaluate('document.querySelectorAll(".league-flames .lit").length'),1);
+  assert.equal(await evaluate('document.querySelector(".award-dialog[open]")'),null);
   await evaluate('history.forward()');await until('!!document.querySelector(".league-path") && !MonsterNavigation.restoring');
   await settings();
   const payload=JSON.stringify(publishes()[0].body);

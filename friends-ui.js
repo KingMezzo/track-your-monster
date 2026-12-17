@@ -77,22 +77,36 @@
       const ids=new Set(codes.filter(x=>window.MonsterSharedBarcodes?.[x.barcode.padStart(14,"0")]===x.catalogId).map(x=>x.catalogId));
       return window.MonsterCollection.sharedEntries().filter(x=>ids.has(x.catalogId));
     }
-    let awardQueue=[], showingAward=false, awardOwner="", awardDialog=null;
+    let awardQueue=[], showingAward=false, awardOwner="", awardDialog=null, celebratedActivity="";
+    function flame() {
+      return '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2c1 5 6 6 6 10 1-1 2-2 2-3 1 2 2 4 2 6a10 10 0 0 1-20 0c0-4 3-7 5-9 0 3 1 4 2 4 2-2 3-5 3-8Z"/></svg>';
+    }
     function checkAwards(){
       const d=api.state.data;
       if(api.state.phase==="guest"){awardQueue=[];awardDialog?.close();awardOwner="";return;}
       if(!d || !["ready","loading"].includes(api.state.phase))return;
-      if(awardOwner!==d.self.id){awardQueue=[];awardDialog?.close();awardOwner=d.self.id;}
+      if(awardOwner!==d.self.id){awardQueue=[];awardDialog?.close();awardOwner=d.self.id;celebratedActivity="";}
       const rows=eligibleEntries(),ids=new Set(rows.map(x=>x.catalogId));
       const earned=(d.achievementDefinitions || []).filter(r=>r.threshold>0 && (r.rule==="collection_count"?ids.size:r.rule==="rarity_count"?[...ids].filter(id=>window.MonsterDB.byId(id)?.rarity===r.rarity).length:0)>=r.threshold);
       const key="monsterTracker.awards.v1:"+window.MonsterConfig.apiBase+":"+d.self.id;
       try{
         const old=JSON.parse(localStorage.getItem(key));
         localStorage.setItem(key,JSON.stringify(earned.map(r=>r.slug)));
-        awardQueue=awardQueue.filter(r=>earned.some(x=>x.slug===r.slug));
+        awardQueue=awardQueue.filter(r=>r.activity || earned.some(x=>x.slug===r.slug));
         if(Array.isArray(old))awardQueue.push(...earned.filter(r=>!old.includes(r.slug) && !awardQueue.some(x=>x.slug===r.slug)));
       }catch(_){}
-      if(awardDialog && !earned.some(r=>r.slug===awardDialog.dataset.slug))awardDialog.close();
+      if(awardDialog && !awardDialog.dataset.activity && !earned.some(r=>r.slug===awardDialog.dataset.slug))awardDialog.close();
+      const season=d.leagueSeason, day=season?.day;
+      if(api.state.phase==="ready" && d.settings?.leagueEnabled && d.publication.shared && season?.activeDates?.includes(day) && celebratedActivity!==day){
+        celebratedActivity=day;
+        const activityKey=key+":activity";
+        let seen=false;
+        try {
+          seen=localStorage.getItem(activityKey)===day;
+          localStorage.setItem(activityKey,day);
+        }catch(_){}
+        if(!seen)awardQueue.push({slug:"activity-"+day,activity:day,title:"Flamme entfacht",description:"Heute warst du in der Freundesliga aktiv."});
+      }
       showAward();
     }
     function showAward(){
@@ -100,10 +114,11 @@
       const r=awardQueue.shift(),dialog=document.createElement('dialog');showingAward=true;awardDialog=dialog;
       dialog.className="award-dialog rarity-"+(['common','bombastic','legendary'].includes(r.rarity)?r.rarity:'common');
       dialog.dataset.slug=r.slug;
+      if(r.activity) dialog.dataset.activity=r.activity;
       dialog.setAttribute('aria-labelledby','award-title');
       dialog.setAttribute('aria-describedby','award-description');
       const particles=Array.from({length:18},(_,i)=>{const angle=i*Math.PI/9;return `<i style="--px:${Math.round(Math.cos(angle)*145)}px;--py:${Math.round(Math.sin(angle)*130)}px;--turn:${i*37}deg;--delay:${(i%5)*.045}s"></i>`;}).join('');
-      dialog.innerHTML=`<div class="award-scene"><div class="award-burst" aria-hidden="true"></div><div class="award-particles" aria-hidden="true">${particles}</div><span class="award-eyebrow">✦ ABZEICHEN FREIGESCHALTET ✦</span><div class="award-stage">${trophyArt(r,true)}</div><div class="award-copy"><span class="award-divider" aria-hidden="true">◆</span><h2 id="award-title">${esc(r.title)}</h2><p id="award-description">${esc(r.description)}</p></div><button class="btn btn-neon award-continue" autofocus>Weiter <span aria-hidden="true">→</span></button></div>`;
+      dialog.innerHTML=`<div class="award-scene"><div class="award-burst" aria-hidden="true"></div><div class="award-particles" aria-hidden="true">${particles}</div><span class="award-eyebrow">${r.activity?"SAMMLUNGSAKTIVITÄT":"✦ ABZEICHEN FREIGESCHALTET ✦"}</span><div class="award-stage">${r.activity?`<span class="league-flame lit ignite">${flame()}</span>`:trophyArt(r,true)}</div><div class="award-copy"><span class="award-divider" aria-hidden="true">◆</span><h2 id="award-title">${esc(r.title)}</h2><p id="award-description">${esc(r.description)}</p></div><button class="btn btn-neon award-continue" autofocus>Weiter <span aria-hidden="true">→</span></button></div>`;
       const previous=document.activeElement;
       dialog.querySelector('button').onclick=()=>dialog.close();
       dialog.addEventListener('close',()=>{dialog.remove();showingAward=false;awardDialog=null;previous?.focus();showAward();});document.body.append(dialog);dialog.showModal();
@@ -134,15 +149,24 @@
       </section>`;
     }
     const monthName=month=>new Date(month+"-01T00:00:00Z").toLocaleDateString("de-DE",{month:"long",year:"numeric",timeZone:"UTC"});
+    function leagueActivity(d) {
+      const season=d.leagueSeason;
+      if (!season?.weekStart || !d.league.some(p=>p.id===d.self.id)) return "";
+      const monday=Date.parse(season.weekStart+"T00:00:00Z");
+      const dates=new Set(season.activeDates);
+      return `<section class="panel league-details"><h2>Sammlungsaktivität</h2><ol class="league-flames">${["Mo","Di","Mi","Do","Fr","Sa","So"].map((label,i)=>{
+        const date=new Date(monday+i*86400000).toISOString().slice(0,10);
+        const lit=dates.has(date), ignite=awardDialog?.dataset.activity===date;
+        return `<li><span class="league-flame${lit?" lit":""}${ignite?" ignite":""}" role="img" aria-label="${lit?"Aktiv":"Keine Aktivität"}">${flame()}</span><span>${label}</span></li>`;
+      }).join("")}</ol><p class="hint">${dates.size} von 7 Tagen aktiv</p></section>`;
+    }
     const leagueCopy={
       find:["Neue Sorte scannen","Bestätigte Katalogsorte · beim ersten Fund"],
       rating:["Sorte bewerten","Erste Bewertung einer Katalogsorte"],
       tag:["Geschmackstag ergänzen","Erster Tag für eine bewertete Katalogsorte"],
       shelf:["Monatsregal","Wähle vorhandene Sorten aus deiner Sammlung"],
       compare:["Dosenvergleich öffnen","Mit einem bestätigten Freund"],
-      activity:["Sammlungsaktivität","An 3 verschiedenen Tagen in einer Woche aktiv"],
-      favorite:["Lieblingsmonster","Deine Wahl einmal im Monat bestätigen"],
-      sharing:["Sammlungsfreigabe","Bestehende Freigabe einmal im Monat bestätigen"]
+      activity:["Sammlungsaktivität","An 3 verschiedenen Tagen in einer Woche aktiv"]
     };
     const leagueMedals=["","","Bronze","Silber","Gold"];
     function seasonHistory(season) {
@@ -164,14 +188,12 @@
       return `${league(d)}
         <section class="panel league-board"><div class="league-card-heading"><h2>Ligapfad</h2>${textButton("Meine Position","league-center")}</div>
         <div class="league-path" tabindex="0" aria-label="Ligapfad, höchste Punktzahl zuerst"><ol>${stops.map(([points,stop],i)=>`<li class="league-stop${points<=self.points?" reached":""}" style="--gap:${Math.min(96,Math.round(((stops[i-1]?.[0] ?? points)-points)*.65))}px">${stop.level?`<div class="league-milestone" data-level="${stop.level}"><strong>◆ Level ${stop.level}</strong><span>${points} Punkte${leagueMedals[stop.level-1]?` · ${leagueMedals[stop.level-1]}`:""}</span></div>`:""}${stop.people.length?`<ul class="league-players">${stop.people.map(person=>`<li class="league-player${person.id===d.self.id?" league-self":""}">${profileImage(person.favoriteCatalogId,person.displayName)}<div><strong>${person.id===d.self.id?"Du":esc(person.displayName)}</strong><small>Platz ${person.rank} · ${person.points} Punkte</small></div></li>`).join("")}</ul>`:""}</li>`).join("")}</ol></div></section>
-        <details class="panel league-details" id="league-tasks"><summary>So bekommst du Punkte</summary><ul>${season.tasks.map(task=>{
+        <details class="panel league-details" id="league-tasks"><summary>So bekommst du Punkte</summary><ul>${season.tasks.filter(task=>Object.hasOwn(leagueCopy,task.kind)).map(task=>{
           const [name,help]=leagueCopy[task.kind];
           const progress=task.kind==="activity" ? `${Math.min(season.activityDays,3)} von 3 Tagen` : `${task.count} / ${task.limit} ${task.weekly?"diese Woche":"diesen Monat"}`;
-          const action=task.count<task.limit && (task.kind==="sharing" || (task.kind==="favorite" && d.self.favoriteCatalogId)) ? button("Bestätigen","league-"+task.kind) : "";
-          const favoriteLink=task.kind==="favorite" && !d.self.favoriteCatalogId ? '<button type="button" class="btn btn-ghost" data-goto="account">Zum Profil</button>' : "";
-          return `<li><strong>${name} <span class="text-neon">+${task.points}</span></strong><span>${help} · ${progress}</span>${action}${favoriteLink}${task.kind==="shelf"?shelfForm:""}</li>`;
+          return `<li><strong>${name} <span class="text-neon">+${task.points}</span></strong><span>${help} · ${progress}</span>${task.kind==="shelf"?shelfForm:""}</li>`;
         }).join("")}</ul><p class="hint">Die Woche beginnt montags. Wochenfortschritt startet auch am Monatsanfang neu. Für Punkte zählt der Tag der Bestätigung durch den Server (UTC). Bewertungen und Tags bleiben entsprechend deiner Freigabe privat. Die Liga sieht nur Gesamtpunkte, Level und Rang.</p></details>
-        <details class="panel league-details" id="league-ledger"><summary>Deine Punkte</summary>${season.events.length?`<ul>${season.events.map(e=>`<li><strong>+${e.points} · ${esc(leagueCopy[e.kind][0])}</strong><span>${esc(e.label)} · ${esc(e.day.slice(8,10))}.${esc(e.day.slice(5,7))}.</span></li>`).join("")}</ul>`:'<p class="hint">Du hast diesen Monat noch keine Punkte gesammelt.</p>'}</details>
+        <details class="panel league-details" id="league-ledger"><summary>Deine Punkte</summary>${season.events.length?`<ul>${season.events.filter(e=>Object.hasOwn(leagueCopy,e.kind)).map(e=>`<li><strong>+${e.points} · ${esc(leagueCopy[e.kind][0])}</strong><span>${esc(e.label)} · ${esc(e.day.slice(8,10))}.${esc(e.day.slice(5,7))}.</span></li>`).join("")}</ul>`:'<p class="hint">Du hast diesen Monat noch keine Punkte gesammelt.</p>'}</details>
         ${seasonHistory(season)}`;
     }
     function centerLeague() {
@@ -181,7 +203,7 @@
 
     function friendsContent(d) {
       if (view === "league") return leaguePath(d);
-      if (view === "home") return `${d.incoming.length ? `<button type="button" class="request-link" data-social="requests"><span>${d.incoming.length === 1 ? "Eine neue Anfrage" : d.incoming.length + " neue Anfragen"}</span><span aria-hidden="true">→</span></button>` : ""}${d.friends.length ? people(d.friends, "friends") : '<div class="social-empty"><h2>Noch keine Freunde</h2><p class="hint">Füge einen Freund per Code hinzu oder teile deinen eigenen Code.</p></div>'}${outgoing(d)}${league(d)}`;
+      if (view === "home") return `${d.incoming.length ? `<button type="button" class="request-link" data-social="requests"><span>${d.incoming.length === 1 ? "Eine neue Anfrage" : d.incoming.length + " neue Anfragen"}</span><span aria-hidden="true">→</span></button>` : ""}${d.friends.length ? people(d.friends, "friends") : '<div class="social-empty"><h2>Noch keine Freunde</h2><p class="hint">Füge einen Freund per Code hinzu oder teile deinen eigenen Code.</p></div>'}${outgoing(d)}${league(d)}${leagueActivity(d)}`;
       if (view === "requests") return `<h2>Eingegangen</h2>${d.incoming.length ? people(d.incoming, "incoming") : '<p class="hint">Keine offenen Anfragen.</p>'}${outgoing(d)}`;
       if (view === "add") return `<div class="social-options"><button type="button" class="option-row" data-social="code-entry"><span><strong>Code eingeben</strong><span class="hint">Einen Freund über seinen Code finden</span></span><span aria-hidden="true">→</span></button><button type="button" class="option-row" data-social="share-code"><span><strong>Eigenen Code teilen</strong><span class="hint">Deinen Freund einladen, dich hinzuzufügen</span></span><span aria-hidden="true">→</span></button></div>`;
       if (view === "code-entry") {
@@ -326,9 +348,6 @@
       const d = api.state.data;
       if (!d && action !== "refresh") return;
       if (action === "league-center") {centerLeague();return;}
-      if (action === "league-favorite" || action === "league-sharing") {
-        await run(async()=>{if ((await api.perform({action})).changed) notice="10 Punkte bestätigt.";},area);return;
-      }
       if(action === "compare-filter") { if(!["common","me","them"].includes(id))return;compareFilter=id;selectedCan="";render(true);friendsRoot.querySelector(`[data-social="compare-filter"][data-id="${id}"]`)?.focus();return; }
       if(action === "select-can") {selectedCan=id;render(true);[...friendsRoot.querySelectorAll('[data-social="select-can"]')].find(x=>x.dataset.id===id)?.focus();return;}
       if(action === "preview-award") {

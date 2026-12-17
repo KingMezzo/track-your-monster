@@ -7,9 +7,7 @@ const rules = {
   tag:{points:5,limit:10},
   shelf:{points:20,limit:5},
   compare:{points:10,limit:1,weekly:true},
-  activity:{points:10,limit:1,weekly:true},
-  favorite:{points:10,limit:1},
-  sharing:{points:10,limit:1}
+  activity:{points:10,limit:1,weekly:true}
 };
 const find = (app, name, filter, params) => app.findRecordsByFilter(name, filter, "", 0, 0, params);
 const season = (app, owner, month) => find(app, table, "owner = {:owner} && month = {:month}", {owner,month})[0];
@@ -17,17 +15,19 @@ const collection = (app, owner) => find(app,"league_collections","owner = {:owne
 const record = (app,name,fields) => {const row=new Record(app.findCollectionByNameOrId(name));row.load(fields);return row;};
 const json = (row, key, fallback) => JSON.parse(row?.getString(key) || "null") ?? fallback;
 const level = points => levels.filter(target => points >= target).length;
+const retired = event => event.kind==="favorite" || event.kind==="sharing";
+const scoredPoints = row => (row?.getInt("points") || 0) - json(row,"events",[]).filter(retired).reduce((sum,event)=>sum+event.points,0);
 
 function period(now) {
   const day = now.toISOString().slice(0,10), month = day.slice(0,7);
   const monday = new Date(Date.UTC(now.getUTCFullYear(),now.getUTCMonth(),now.getUTCDate() - (now.getUTCDay()+6)%7));
   const week = monday.toISOString().slice(0,10);
-  return {day,month,week:week < month+"-01" ? month+"-01" : week,
+  return {day,month,weekStart:week,week:week < month+"-01" ? month+"-01" : week,
     endsAt:new Date(Date.UTC(now.getUTCFullYear(),now.getUTCMonth()+1,1)).toISOString()};
 }
 function standings(app, people, month) {
   const rows = people.map(({id,displayName,favoriteCatalogId}) => {
-    const points = season(app,id,month)?.getInt("points") || 0;
+    const points = scoredPoints(season(app,id,month));
     return {id,displayName,favoriteCatalogId,points,level:level(points)};
   }).sort((a,b) => b.points-a.points || a.displayName.localeCompare(b.displayName));
   let rank=0;
@@ -39,12 +39,13 @@ function standings(app, people, month) {
 function freeze(app, owner, people, current) {
   const rows = find(app,table,"owner = {:owner} && month < {:month}",{owner,month:current.month});
   return rows.sort((a,b) => b.getString("month").localeCompare(a.getString("month"))).map(row => {
-    const month=row.getString("month"), points=row.getInt("points");
+    const month=row.getString("month");
     let result=json(row,"result",null);
+    const points=result ? row.getInt("points") : scoredPoints(row);
     if (!result) {
       const final=standings(app,people,month);
       result={rank:final.find(p => p.id===owner)?.rank ?? null,participants:final.length};
-      row.set("result",result);
+      row.load({result,points,events:json(row,"events",[]).filter(event=>!retired(event))});
       app.save(row);
     }
     return {month,points,level:level(points),...result};
@@ -58,21 +59,21 @@ function overview(app, owner, people, now) {
     app.save(row);
   }
   const events=json(row,"events",[]);
-  const activityDays=events.filter(e => e.kind==="day" && e.day>=current.week).length;
+  const activeDates=events.filter(e => e.kind==="day" && e.day>=current.week).map(e=>e.day);
   const tasks=Object.keys(rules).map(kind => ({
     kind,...rules[kind],count:events.filter(e => e.kind===kind && (!rules[kind].weekly || e.day>=current.week)).length
   }));
   return {
     league:standings(app,people,current.month),
-    leagueSeason:{...current,levels,tasks,activityDays,history,
+    leagueSeason:{...current,levels,tasks,activityDays:activeDates.length,activeDates,history,
       shelf:events.filter(e => e.kind==="shelf").map(e => e.key),
-      events:events.filter(e => e.kind!=="day").reverse().map(({kind,label,day,points}) => ({kind,label,day,points}))}
+      events:events.filter(e => e.kind!=="day" && !retired(e)).reverse().map(({kind,label,day,points}) => ({kind,label,day,points}))}
   };
 }
 function score(app, owner, now, apply) {
   const current=period(now);
   const row=season(app,owner,current.month) || record(app,table,{owner,month:current.month,points:0,events:[]});
-  const events=json(row,"events",[]), before=events.length;
+  const events=json(row,"events",[]).filter(event=>!retired(event)), before=events.length;
   function award(kind,key,label) {
     const rule=rules[kind];
     const relevant=events.filter(e => e.kind===kind && (!rule.weekly || e.day>=current.week));

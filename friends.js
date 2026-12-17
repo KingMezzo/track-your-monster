@@ -35,7 +35,8 @@
         if(data.self?.id!==owner || !Array.isArray(data.friends) || !data.publication)throw Error("invalid");
         state={phase:"ready",data,error:"",sync:state.sync};emit();schedule();
         clearTimeout(seasonTimer);
-        const remaining=Date.parse(data.leagueSeason?.endsAt)-Date.now();
+        const day=Date.parse(data.leagueSeason?.day+"T00:00:00Z");
+        const remaining=(data.settings?.leagueEnabled && Number.isFinite(day) ? day+86400000 : Date.parse(data.leagueSeason?.endsAt))-Date.now();
         if (remaining>0) seasonTimer=setTimeout(load,Math.min(remaining+1000,2147483647));
       }catch(e){if(ticket===epoch){
         const stale=e.kind==="network" && state.data;
