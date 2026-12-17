@@ -62,13 +62,22 @@
     function trophyArt(rule,large=false) {
       return `<span class="trophy-art ${large?'trophy-large':''}" aria-hidden="true"><span class="trophy-orbit"></span><svg class="trophy-crest" viewBox="0 0 200 210" fill="none"><path class="trophy-laurel" d="M52 161C15 135 16 79 38 55M148 161c37-26 36-82 14-106M36 116l-15-9m15 26-15-2m24 19-16 3m4-52-12-13m14-3-7-15m126 46 15-9m-15 26 15-2m-24 19 16 3m-4-52 12-13m-14-3 7-15"/><path class="trophy-ribbon" d="m63 145-9 49 24-11 13 20 9-48 9 48 13-20 24 11-9-49"/><path class="trophy-shield" d="M100 30 157 55v58c0 34-32 58-57 71-25-13-57-37-57-71V55z"/><path class="trophy-facet" d="M100 38v135M51 60l49 29 49-29M51 110l49-21 49 21"/><path class="trophy-inner" d="m100 45 43 20v47c0 25-23 46-43 57-20-11-43-32-43-57V65z"/><path class="trophy-crown" d="m70 28-5-18 20 9L100 3l15 16 20-9-5 18z"/><path class="trophy-jewel" d="m100 17 5 6-5 6-5-6zM97 153l3-4 3 4-3 4z"/></svg><span class="trophy-core ${large?'award-symbol':''}">${esc(rule.symbol || '◆')}</span><span class="trophy-spark spark-one">✦</span><span class="trophy-spark spark-two">✧</span><span class="trophy-spark spark-three">✦</span></span>`;
     }
+    function badgeTier(rule) {
+      const tier=rule.badgeTier || rule.rarity;
+      return ["common","bombastic","legendary"].includes(tier) ? tier : "common";
+    }
+    function badgeCount(rule,ids) {
+      return ids.filter(id=>(!rule.catalogIds?.length || rule.catalogIds.includes(id)) &&
+        (rule.rule==="collection_count" || (rule.rule==="rarity_count" && rule.rarity && window.MonsterDB.byId(id)?.rarity===rule.rarity))).length;
+    }
     function medalCards(rules,rows=null) {
       if(rules===null)return '<p class="hint">Abzeichen sind privat.</p>';
       const ids=rows ? [...new Set(rows.map(x=>x.catalogId).filter(id=>window.MonsterDB.byId(id)))] : [];
       return `<div class="medal-grid">${rules.map(rule=>{
-        const count=rule.rule==='collection_count'?ids.length:rule.rule==='rarity_count' && rule.rarity?ids.filter(id=>window.MonsterDB.byId(id)?.rarity===rule.rarity).length:0;
+        const count=badgeCount(rule,ids);
         const unlocked=rows===null || count>=rule.threshold;
-        return `<article class="medal-card ${unlocked?'medal-earned':'medal-locked'} rarity-${['common','bombastic','legendary'].includes(rule.rarity)?rule.rarity:'common'}"><span class="medal-card-kicker">${unlocked?'ERRUNGENSCHAFT':'NOCH GESPERRT'}</span>${unlocked?`<button type="button" class="medal-replay" data-social="preview-award" data-id="${esc(rule.slug)}" aria-label="${esc(rule.title)} ansehen">${trophyArt(rule)}</button>`:trophyArt(rule)}<strong>${esc(rule.title)}</strong><p>${esc(rule.description)}</p><small class="medal-card-status">${unlocked?'✦ Freigeschaltet':Math.min(count,rule.threshold)+' / '+rule.threshold}</small></article>`;
+        if (!unlocked && rule.hideUntilEarned) return '';
+        return `<article class="medal-card ${unlocked?'medal-earned':'medal-locked'} rarity-${badgeTier(rule)}"><span class="medal-card-kicker">${unlocked?'ERRUNGENSCHAFT':'NOCH GESPERRT'}</span>${unlocked?`<button type="button" class="medal-replay" data-social="preview-award" data-id="${esc(rule.slug)}" aria-label="${esc(rule.title)} ansehen">${trophyArt(rule)}</button>`:trophyArt(rule)}<strong>${esc(rule.title)}</strong><p>${esc(rule.description)}</p><small class="medal-card-status">${unlocked?'✦ Freigeschaltet':Math.min(count,rule.threshold)+' / '+rule.threshold}</small></article>`;
       }).join('') || '<p class="hint">Noch keine Abzeichen.</p>'}</div>`;
     }
     function eligibleEntries(){
@@ -120,7 +129,7 @@
       if(!d || !["ready","loading"].includes(api.state.phase))return;
       if(awardOwner!==d.self.id){hidePoints();awardQueue=[];awardDialog?.close();awardOwner=d.self.id;celebratedActivity="";}
       const rows=eligibleEntries(),ids=new Set(rows.map(x=>x.catalogId));
-      const earned=(d.achievementDefinitions || []).filter(r=>r.threshold>0 && (r.rule==="collection_count"?ids.size:r.rule==="rarity_count"?[...ids].filter(id=>window.MonsterDB.byId(id)?.rarity===r.rarity).length:0)>=r.threshold);
+      const earned=(d.achievementDefinitions || []).filter(r=>r.threshold>0 && badgeCount(r,[...ids])>=r.threshold);
       const key="monsterTracker.awards.v1:"+window.MonsterConfig.apiBase+":"+d.self.id;
       try{
         const old=JSON.parse(localStorage.getItem(key));
@@ -145,7 +154,7 @@
     function showAward(){
       if(showingAward || !awardQueue.length || document.querySelector('.modal:not(.hidden)') || document.querySelector('dialog[open]'))return;
       const r=awardQueue.shift(),dialog=document.createElement('dialog');showingAward=true;awardDialog=dialog;
-      dialog.className="award-dialog rarity-"+(['common','bombastic','legendary'].includes(r.rarity)?r.rarity:'common');
+      dialog.className="award-dialog rarity-"+badgeTier(r);
       dialog.dataset.slug=r.slug;
       if(r.activity) dialog.dataset.activity=r.activity;
       dialog.setAttribute('aria-labelledby','award-title');
