@@ -18,3 +18,5 @@
 
 !/backend/pb_migrations/1797500000_barcode_reviews.js
 !/backend/pb_hooks/barcode-reviews.pb.js
+!/backend/pb_hooks/league-lib.js
+!/backend/pb_migrations/1797600000_monthly_league.js

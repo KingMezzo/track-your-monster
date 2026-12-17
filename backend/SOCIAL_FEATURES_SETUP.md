@@ -1,5 +1,11 @@
 # Neue Freundesfeatures auf dem Raspberry Pi einrichten
 
+## Monatsliga
+
+Die Monatsliga baut auf der bestehenden Freundesfunktion und der Barcode-Prüfung auf. Vor der Veröffentlichung des Frontends die Migration `backend/pb_migrations/1797600000_monthly_league.js` auf der bestehenden PocketBase-Instanz ausführen. Anschließend `league-lib.js` und die aktualisierte `friends-lib.js` gemeinsam im vorhandenen Hook-Ordner bereitstellen. Der bestehende Endpunkt in `friends.pb.js` bleibt dort liegen. Beide neuen Collections werden mit gesperrten API-Regeln angelegt.
+
+Der erste Abgleich nach Aktivierung oder Gerätewechsel übernimmt den vorhandenen Sammlungsstand als Ausgangspunkt. Saison und Wertungswochen verwenden UTC. Das persönliche Saisonergebnis wird beim nächsten Abruf oder vor einer Änderung des Teilnehmerkreises festgeschrieben.
+
 Diese Anleitung ergänzt die **bestehende** Track-your-Monster-Installation um Seltenheitsstufen, Abzeichen und die Freundesliga. Du brauchst Zugriff auf das PocketBase-Dashboard, FileBrowser und Portainer.
 
 **Was musst du tun?** Du erstellst ein Backup, stellst eine JavaScript-Migration für PocketBase bereit und führst sie aus, ersetzt zwei Dateien und überprüfst das Ergebnis. Danach kannst du Sorten und Abzeichen im PocketBase-Dashboard bearbeiten. **Die SQL-Konsole wird dafür nicht verwendet.** Die Migration ist eine `.js`-Datei und kein SQL-Befehl; ihren Inhalt nicht in die SQL-Konsole einfügen.
