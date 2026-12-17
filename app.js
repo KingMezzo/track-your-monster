@@ -424,6 +424,7 @@
       if (modalTrigger && modalTrigger.isConnected) modalTrigger.focus({preventScroll:true});
     }
     if (id === "modal-detail") detailEan = null;
+    window.dispatchEvent(new CustomEvent("monster:modal-closed"));
   }
 
   function rarityOf(product) {

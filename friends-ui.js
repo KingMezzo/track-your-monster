@@ -79,7 +79,7 @@
     function checkAwards(){
       const d=api.state.data;
       if(api.state.phase==="guest"){awardQueue=[];awardDialog?.close();awardOwner="";return;}
-      if(api.state.phase!=="ready" || !d)return;
+      if(!d || !["ready","loading"].includes(api.state.phase))return;
       if(awardOwner!==d.self.id){awardQueue=[];awardDialog?.close();awardOwner=d.self.id;}
       const rows=eligibleEntries(),ids=new Set(rows.map(x=>x.catalogId));
       const earned=(d.achievementDefinitions || []).filter(r=>r.threshold>0 && (r.rule==="collection_count"?ids.size:r.rule==="rarity_count"?[...ids].filter(id=>window.MonsterDB.byId(id)?.rarity===r.rarity).length:0)>=r.threshold);
@@ -109,6 +109,7 @@
     window.addEventListener("monster:friends",checkAwards);
     window.addEventListener("monster:collection",checkAwards);
     window.addEventListener("monster:catalog",checkAwards);
+    window.addEventListener("monster:modal-closed",showAward);
     document.addEventListener("click",()=>setTimeout(showAward,0));
     function socialFeatures(d) {
       const settings=d.settings || {};
