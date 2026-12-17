@@ -51,10 +51,10 @@ module.exports = async function installAccountFlow({socket,cdp,evaluate,until,cl
       else if(body.action==='social-settings'){settings={shareAchievements:body.shareAchievements,leagueEnabled:body.leagueEnabled};data={saved:true};}
       else if(body.action==='league-sync'){data={changed:false};}
       else if(body.action==='league-shelf' && !shelf.includes(body.target)){
-        shelf.push(body.target);leagueEvents.push({kind:'shelf',label:'Original',points:20,day:now.toISOString().slice(0,10)});data={changed:true};
+        shelf.push(body.target);leagueEvents.push({kind:'shelf',label:'Original',points:20,day:now.toISOString().slice(0,10)});data={changed:true,pointsEarned:20};
       }
       else if(body.action==='league-compare' && !leagueEvents.some(x=>x.kind==='compare')){
-        leagueEvents.push({kind:'compare',label:'Dosenvergleich geöffnet',points:10,day:now.toISOString().slice(0,10)});data={changed:true};
+        leagueEvents.push({kind:'compare',label:'Dosenvergleich geöffnet',points:10,day:now.toISOString().slice(0,10)});data={changed:true,pointsEarned:10};
       }
       else if(body.action.startsWith('league-')){data={changed:false};}
       else if(body.action==='profile'){ownName=body.displayName;ownAvatar=body.avatar;ownFavorite=body.favoriteCatalogId;data={saved:true};}

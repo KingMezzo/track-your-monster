@@ -78,14 +78,47 @@
       return window.MonsterCollection.sharedEntries().filter(x=>ids.has(x.catalogId));
     }
     let awardQueue=[], showingAward=false, awardOwner="", awardDialog=null, celebratedActivity="";
+    const pointsToast=document.createElement("div");
+    pointsToast.className="league-points-toast";
+    pointsToast.setAttribute("role","status");
+    pointsToast.setAttribute("popover","manual");
+    document.body.append(pointsToast);
+    let toastTimer, toastAnimation, pendingPoints=0;
+    function hidePoints(){
+      clearTimeout(toastTimer);
+      toastAnimation?.cancel();
+      pointsToast.hidePopover?.();
+      pointsToast.classList.remove("visible");
+      pendingPoints=0;
+    }
+    function raisePoints(){
+      if(!pendingPoints) return;
+      pointsToast.hidePopover?.();
+      pointsToast.showPopover?.();
+    }
+    window.addEventListener("monster:league-points",event=>{
+      pendingPoints+=event.detail;
+      clearTimeout(toastTimer);
+      toastAnimation?.cancel();
+      pointsToast.textContent=`+${pendingPoints} ${pendingPoints===1?"Ligapunkt":"Ligapunkte"}`;
+      pointsToast.classList.add("visible");
+      raisePoints();
+      const reduced=matchMedia("(prefers-reduced-motion: reduce)").matches;
+      if(!reduced) toastAnimation=pointsToast.animate([{opacity:0,translate:"0 -8px"},{opacity:1,translate:"0 0"}],{duration:220,easing:"ease-out"});
+      toastTimer=setTimeout(()=>{
+        if(reduced){hidePoints();return;}
+        toastAnimation=pointsToast.animate([{opacity:1},{opacity:0,translate:"0 -5px"}],{duration:200,easing:"ease-in",fill:"forwards"});
+        toastAnimation.onfinish=hidePoints;
+      },2200);
+    });
     function flame() {
       return '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2c1 5 6 6 6 10 1-1 2-2 2-3 1 2 2 4 2 6a10 10 0 0 1-20 0c0-4 3-7 5-9 0 3 1 4 2 4 2-2 3-5 3-8Z"/></svg>';
     }
     function checkAwards(){
       const d=api.state.data;
-      if(api.state.phase==="guest"){awardQueue=[];awardDialog?.close();awardOwner="";return;}
+      if(api.state.phase==="guest"){hidePoints();awardQueue=[];awardDialog?.close();awardOwner="";return;}
       if(!d || !["ready","loading"].includes(api.state.phase))return;
-      if(awardOwner!==d.self.id){awardQueue=[];awardDialog?.close();awardOwner=d.self.id;celebratedActivity="";}
+      if(awardOwner!==d.self.id){hidePoints();awardQueue=[];awardDialog?.close();awardOwner=d.self.id;celebratedActivity="";}
       const rows=eligibleEntries(),ids=new Set(rows.map(x=>x.catalogId));
       const earned=(d.achievementDefinitions || []).filter(r=>r.threshold>0 && (r.rule==="collection_count"?ids.size:r.rule==="rarity_count"?[...ids].filter(id=>window.MonsterDB.byId(id)?.rarity===r.rarity).length:0)>=r.threshold);
       const key="monsterTracker.awards.v1:"+window.MonsterConfig.apiBase+":"+d.self.id;
@@ -122,6 +155,7 @@
       const previous=document.activeElement;
       dialog.querySelector('button').onclick=()=>dialog.close();
       dialog.addEventListener('close',()=>{dialog.remove();showingAward=false;awardDialog=null;previous?.focus();showAward();});document.body.append(dialog);dialog.showModal();
+      raisePoints();
     }
     window.addEventListener("monster:friends",checkAwards);
     window.addEventListener("monster:collection",checkAwards);

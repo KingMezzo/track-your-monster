@@ -4,6 +4,11 @@
   const account=window.MonsterAccount, base=window.MonsterConfig.apiBase;
   let state={phase:"guest",data:null,error:"",sync:""}, owner="", epoch=0, busy=false, timer, seasonTimer, loading, leagueSignature="";
   const emit=()=>window.dispatchEvent(new CustomEvent("monster:friends"));
+  function announcePoints(result, ticket){
+    if(ticket===epoch && Number.isInteger(result.pointsEarned) && result.pointsEarned>0){
+      window.dispatchEvent(new CustomEvent("monster:league-points",{detail:result.pointsEarned}));
+    }
+  }
   let source="", consent={};
   try {
     source=localStorage.getItem("monsterTracker.publishDevice.v1") || crypto.randomUUID();
@@ -57,6 +62,7 @@
         if(body.action==="publish")remember(true);
         if(body.action==="revoke")remember(false);
         if (!body.action.startsWith("league-") || result.changed) await load();
+        if (body.action.startsWith("league-")) announcePoints(result,ticket);
         if(["profile","publish","revoke"].includes(body.action))await account.refresh();
       }
       return result;
@@ -68,6 +74,7 @@
     try {
       const result=await account.social({action:"league-compare",target});
       if (ticket===epoch && result.changed) await load();
+      announcePoints(result,ticket);
     }catch(_) {
       // The comparison remains usable and a later opening can retry the points.
     }
@@ -103,7 +110,7 @@
     if (key===leagueSignature) return false;
     const result=await account.social({action:"league-sync",source,revision:p.revision,entries});
     if (ticket===epoch) leagueSignature=key;
-    return result.changed;
+    return result;
   }
   async function sync(){
     await registerBarcodes();
@@ -122,7 +129,11 @@
         p=state.data.publication=result.publication;
         published=true;
       }
-      if (await syncLeague(p,ticket) && ticket===epoch) await load();
+      const leagueResult=await syncLeague(p,ticket);
+      if (leagueResult?.changed && ticket===epoch) {
+        await load();
+        announcePoints(leagueResult,ticket);
+      }
       if(ticket===epoch && state.phase==="ready" && state.sync!=="Freigabe aktuell"){state.sync="Freigabe aktuell";emit();}
     }catch(e){if(ticket===epoch){
       if(e.status===409){

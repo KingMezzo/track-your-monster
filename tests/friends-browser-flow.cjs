@@ -138,6 +138,7 @@ module.exports=async({cdp,evaluate,until,click,input,screenshot,assert,calls,pee
   await evaluate('document.querySelector("#league-shelf-sort").selectedIndex=1;document.querySelector("#league-shelf-form").requestSubmit()');
   await until('document.querySelector(".league-score").textContent.includes("55 Punkte")');
   await until('document.querySelector(".award-dialog[open] h2")?.textContent==="Flamme entfacht"');
+  await until('document.querySelector(".league-points-toast:popover-open")?.textContent==="+20 Ligapunkte"');
   await click('.award-dialog button');
   assert.match(await evaluate('document.querySelector(".league-self small").textContent'),/Platz 1/);
   assert.match(await evaluate('document.querySelector("#league-ledger").textContent'),/Original/);
