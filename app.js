@@ -531,7 +531,7 @@
     // Notizfeld nicht neu rendern, solange es Fokus hat (Cursor bleibt erhalten)
     const body = $("#detail-body");
     const stars = [1, 2, 3, 4, 5].map(n =>
-      '<button type="button" class="star-btn' + (n <= c.rating ? " on" : "") + '" data-star="' + n + '" aria-label="' + n + ' Sterne">★</button>'
+      '<button type="button" class="star-btn' + (n <= c.rating ? " on" : "") + '" data-star="' + n + '" aria-label="' + n + ' Sterne" aria-pressed="' + (n === c.rating) + '">★</button>'
     ).join("");
     const tags = TAGS.map(t =>
       '<button type="button" class="tag' + (c.tags.includes(t) ? " on" : "") + '" data-tag="' + esc(t) + '" aria-pressed="' + c.tags.includes(t) + '">' + esc(t) + '</button>'
@@ -547,14 +547,16 @@
         (p.sub ? '<div class="sub">' + esc(p.sub) + '</div>' : '') + rarityLabel(p) +
         '<span class="count-pill">×' + c.count + ' getrunken</span>' +
       '</div>' +
+      '<section class="detail-rating" aria-labelledby="detail-rating-title">' +
+        '<h3 id="detail-rating-title">Deine Bewertung</h3>' +
+        '<div class="stars" role="group" aria-label="Bewertung auswählen">' + stars + '</div>' +
+        '<p class="detail-rating-caption" aria-live="polite">' + (c.rating ? c.rating + ' von 5 Sternen' : 'Noch nicht bewertet') + '</p>' +
+      '</section>' +
       '<div class="stat-row">' +
         '<div class="stat"><b>' + (+p.mg || 0) + ' mg</b><span>pro Dose</span></div>' +
         '<div class="stat"><b>' + (c.count * (+p.mg || 0)) + ' mg</b><span>insgesamt</span></div>' +
       '</div>' +
-      (p.identificationWarning ? '<p class="hint">Diese ältere Zuordnung ist nicht bestätigt. Bitte wähle die Sorte erneut.</p>' : '') +
-      '<label class="label" for="detail-catalog">Sorte / Dosenbild korrigieren</label><select id="detail-catalog" class="input w-full">' + catalogOptions((MonsterDB.catalogFor(p) || {}).id) + '</select>' +
-      '<div class="section-label">Bewertung</div>' +
-      '<div class="stars">' + stars + '</div>' +
+      (p.identificationWarning ? '<p class="hint">Diese ältere Zuordnung ist nicht bestätigt.</p>' : '') +
       '<div class="section-label">Geschmack &amp; Tags</div>' +
       '<div class="tags">' + tags + '</div>' +
       '<div class="section-label">Notiz</div>' +
@@ -564,11 +566,6 @@
         '<button type="button" class="btn btn-neon" style="flex:1" data-close="modal-detail">Fertig</button>' +
       '</div>';
 
-    $("#detail-catalog").addEventListener("change", e => {
-      assignCatalog(p, e.target.value);
-      renderAll();
-      $("#detail-catalog").focus();
-    });
     const note = $("#detail-note");
     note.addEventListener("input", () => { const current=state.cans[detailEan];if(current){current.note = note.value; save();} });
     $("#detail-minus").addEventListener("click", () => { removeCan(detailEan); });

@@ -220,6 +220,14 @@ textarea.input { width: 100%; resize: vertical; min-height: 100px; line-height: 
 .stars { display: flex; justify-content: center; gap: 7px; }
 .star-btn { color: #626957; padding: 3px; border: none; background: none; font-size: 2rem; }
 .star-btn.on { color: var(--warn); }
+.detail-rating {text-align:center;margin:0 0 22px;padding:20px 12px 16px;border:1px solid #d5bd6655;border-radius:16px;background:radial-gradient(ellipse at center,#eac56b18,transparent 75%),var(--surface-2)}
+.detail-rating h3 {margin:0 0 8px;font-size:1.05rem;color:var(--text)}
+.detail-rating .stars {gap:clamp(2px,2vw,10px)}
+.detail-rating .star-btn {min-width:44px;min-height:48px;font-size:clamp(2rem,7vw,2.7rem);line-height:1;transition:transform .18s,color .18s,text-shadow .18s}
+.detail-rating .star-btn.on {text-shadow:0 0 12px #eac56b55}
+.detail-rating .star-btn:active {transform:scale(.88)}
+.detail-rating-caption {margin:8px 0 0;font-size:.8rem;color:var(--muted)}
+@media(prefers-reduced-motion:reduce){.detail-rating .star-btn{transition:none}.detail-rating .star-btn:active{transform:none}}
 .tags { display: flex; flex-wrap: wrap; gap: 8px; }
 .tag { color: var(--muted); border: 1px solid #4a4f40; padding: 8px 12px; border-radius: 2px; background: transparent; font-size: .875rem; }
 .tag:hover { border-color: var(--muted); }
