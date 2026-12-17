@@ -67,6 +67,7 @@
       return ["common","bombastic","legendary"].includes(tier) ? tier : "common";
     }
     function badgeCount(rule,ids) {
+      if(rule.rule==="catalog_complete") return window.MonsterDB.CATALOG.filter(item=>window.MonsterCollection.collectedIds().includes(item.id)).length;
       return ids.filter(id=>(!rule.catalogIds?.length || rule.catalogIds.includes(id)) &&
         (rule.rule==="collection_count" || (rule.rule==="rarity_count" && rule.rarity && window.MonsterDB.byId(id)?.rarity===rule.rarity))).length;
     }
@@ -75,10 +76,15 @@
       const ids=rows ? [...new Set(rows.map(x=>x.catalogId).filter(id=>window.MonsterDB.byId(id)))] : [];
       return `<div class="medal-grid">${rules.map(rule=>{
         const count=badgeCount(rule,ids);
-        const unlocked=rows===null || count>=rule.threshold;
+        const threshold=rule.rule==="catalog_complete" ? window.MonsterDB.CATALOG.length : rule.threshold;
+        const unlocked=rows===null || (threshold>0 && count>=threshold);
         if (!unlocked && rule.hideUntilEarned) return '';
-        return `<article class="medal-card ${unlocked?'medal-earned':'medal-locked'} rarity-${badgeTier(rule)}"><span class="medal-card-kicker">${unlocked?'ERRUNGENSCHAFT':'NOCH GESPERRT'}</span>${unlocked?`<button type="button" class="medal-replay" data-social="preview-award" data-id="${esc(rule.slug)}" aria-label="${esc(rule.title)} ansehen">${trophyArt(rule)}</button>`:trophyArt(rule)}<strong>${esc(rule.title)}</strong><p>${esc(rule.description)}</p><small class="medal-card-status">${unlocked?'✦ Freigeschaltet':Math.min(count,rule.threshold)+' / '+rule.threshold}</small></article>`;
+        return `<article class="medal-card ${unlocked?'medal-earned':'medal-locked'} rarity-${badgeTier(rule)}"><span class="medal-card-kicker">${unlocked?'ERRUNGENSCHAFT':'NOCH GESPERRT'}</span>${unlocked?`<button type="button" class="medal-replay" data-social="preview-award" data-id="${esc(rule.slug)}" aria-label="${esc(rule.title)} ansehen">${trophyArt(rule)}</button>`:trophyArt(rule)}<strong>${esc(rule.title)}</strong><p>${esc(rule.description)}</p><small class="medal-card-status">${unlocked?'✦ Freigeschaltet':Math.min(count,threshold)+' / '+threshold}</small></article>`;
       }).join('') || '<p class="hint">Noch keine Abzeichen.</p>'}</div>`;
+    }
+    const completeBadge={slug:"katalog-komplett",title:"Katalog komplett",description:"Alle aktuellen Sorten in deiner Katalogsammlung.",symbol:"★",rule:"catalog_complete",threshold:1,badgeTier:"legendary",privateBadge:true};
+    function achievementRules(data) {
+      return [...(data.achievementDefinitions || []).filter(rule=>rule.slug!==completeBadge.slug),completeBadge];
     }
     function eligibleEntries(){
       const rejected=new Set((api.state.data?.barcodeReviews || []).filter(x=>x.status==="rejected").map(x=>x.barcode));
@@ -129,7 +135,7 @@
       if(!d || !["ready","loading"].includes(api.state.phase))return;
       if(awardOwner!==d.self.id){hidePoints();awardQueue=[];awardDialog?.close();awardOwner=d.self.id;celebratedActivity="";}
       const rows=eligibleEntries(),ids=new Set(rows.map(x=>x.catalogId));
-      const earned=(d.achievementDefinitions || []).filter(r=>r.threshold>0 && badgeCount(r,[...ids])>=r.threshold);
+      const earned=achievementRules(d).filter(r=>{const target=r.rule==="catalog_complete"?window.MonsterDB.CATALOG.length:r.threshold;return target>0 && badgeCount(r,[...ids])>=target;});
       const key="monsterTracker.awards.v1:"+window.MonsterConfig.apiBase+":"+d.self.id;
       try{
         const old=JSON.parse(localStorage.getItem(key));
@@ -173,7 +179,7 @@
     document.addEventListener("click",()=>setTimeout(showAward,0));
     function socialFeatures(d) {
       const settings=d.settings || {};
-      return `<section class="panel"><h2>Deine Abzeichen</h2>${medalCards(d.achievementDefinitions || [],eligibleEntries())}<p class="hint">Freunde sehen Abzeichen nur bei geteilter Sammlung und aktivierter Sichtbarkeit.</p></section><section class="panel profile-feature-settings"><h2>Freundesfeatures</h2><form id="social-settings"><label class="sharing-setting"><span>Abzeichen für Freunde sichtbar</span><input class="sharing-switch" role="switch" type="checkbox" name="shareAchievements" ${settings.shareAchievements?'checked':''}></label><label class="sharing-setting"><span><strong>An der monatlichen Freundesliga teilnehmen</strong><small>Freunde in der Liga sehen deine Punkte und dein Level.</small></span><input class="sharing-switch" role="switch" type="checkbox" name="leagueEnabled" ${settings.leagueEnabled?'checked':''} ${!d.publication.shared?'disabled':''}></label><p class="hint">${d.publication.shared?"Neue Aktionen zählen nach dem ersten Abgleich mit deiner Sammlung.":"Für die Liga zuerst die Sammlung teilen."}</p><button type="submit" class="btn btn-neon">Freundesfeatures speichern</button></form></section>`;
+      return `<section class="panel"><h2>Deine Abzeichen</h2>${medalCards(achievementRules(d),eligibleEntries())}<p class="hint">Freunde sehen Abzeichen nur bei geteilter Sammlung und aktivierter Sichtbarkeit. Katalog komplett ist nur auf diesem Gerät sichtbar.</p></section><section class="panel profile-feature-settings"><h2>Freundesfeatures</h2><form id="social-settings"><label class="sharing-setting"><span>Abzeichen für Freunde sichtbar</span><input class="sharing-switch" role="switch" type="checkbox" name="shareAchievements" ${settings.shareAchievements?'checked':''}></label><label class="sharing-setting"><span><strong>An der monatlichen Freundesliga teilnehmen</strong><small>Freunde in der Liga sehen deine Punkte und dein Level.</small></span><input class="sharing-switch" role="switch" type="checkbox" name="leagueEnabled" ${settings.leagueEnabled?'checked':''} ${!d.publication.shared?'disabled':''}></label><p class="hint">${d.publication.shared?"Neue Aktionen zählen nach dem ersten Abgleich mit deiner Sammlung.":"Für die Liga zuerst die Sammlung teilen."}</p><button type="submit" class="btn btn-neon">Freundesfeatures speichern</button></form></section>`;
     }
     function league(d) {
       const season=d.leagueSeason, self=d.league?.find(x=>x.id===d.self.id);
@@ -394,7 +400,7 @@
       if(action === "compare-filter") { if(!["common","me","them"].includes(id))return;compareFilter=id;selectedCan="";render(true);friendsRoot.querySelector(`[data-social="compare-filter"][data-id="${id}"]`)?.focus();return; }
       if(action === "select-can") {selectedCan=id;render(true);[...friendsRoot.querySelectorAll('[data-social="select-can"]')].find(x=>x.dataset.id===id)?.focus();return;}
       if(action === "preview-award") {
-        const rule=d.achievementDefinitions?.find(x=>x.slug===id);
+        const rule=achievementRules(d).find(x=>x.slug===id);
         if(rule){awardQueue.push(rule);showAward();}return;
       }
       if (action === "back") { go(["code-entry","share-code"].includes(view) ? "add" : view === "compare" ? "friend" : "home"); return; }

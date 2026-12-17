@@ -40,11 +40,12 @@
         return {
           cans: s.cans && typeof s.cans === "object" ? s.cans : {},
           log: Array.isArray(s.log) ? s.log : [],
-          custom: s.custom && typeof s.custom === "object" ? s.custom : {}
+          custom: s.custom && typeof s.custom === "object" ? s.custom : {},
+          collected: Array.isArray(s.collected) ? s.collected.filter(id=>typeof id==="string") : []
         };
       }
     } catch (e) { /* kaputte Daten ignorieren */ }
-    return { cans: {}, log: [], custom: {} };
+    return { cans: {}, log: [], custom: {}, collected: [] };
   }
 
   let state = loadState();
@@ -57,6 +58,7 @@
 
   // Explicit allowlist for friends: never return counts, notes, barcodes or history.
   window.MonsterCollection = {
+    collectedIds() { return [...state.collected]; },
     barcodeEntries() {
       return Object.keys(state.cans).flatMap(ean=>{
         const product=getProduct(ean),item=MonsterDB.catalogFor(product);
@@ -447,7 +449,13 @@
     return '<span class="rarity rarity-' + (labels[value] ? value : 'unset') + '">' + '<svg class="rarity-crown" viewBox="0 0 32 26" aria-hidden="true"><path d="M3 7l7 5 6-9 6 9 7-5-4 15H7z"/><path d="M8 18h16M12 14h.1M20 14h.1"/></svg><span>' + (labels[value] || 'Nicht eingestuft') + '</span></span>';
   }
   function openCatalogModal(product) {
-    $("#scan-modal-body").innerHTML = '<div class="modal-hero"><img src="' + esc(imageSrc(product)) + '" alt=""><div class="name" id="scan-modal-title">' + esc(product.sub) + '</div>' + rarityLabel(product) + '</div><p class="hint">Zum Erfassen den Barcode der Dose scannen oder eingeben.</p><button type="button" class="btn btn-neon" id="catalog-to-scan">Barcode erfassen</button>';
+    const collected=state.collected.includes(product.id);
+    $("#scan-modal-body").innerHTML = '<div class="modal-hero"><img src="' + esc(imageSrc(product)) + '" alt=""><div class="name" id="scan-modal-title">' + esc(product.sub) + '</div>' + rarityLabel(product) + '</div><p class="hint">Halte diese Sorte in deinem Katalog fest.</p><button type="button" class="btn btn-neon w-full" id="catalog-collect">' + (collected ? 'Aus Katalogsammlung entfernen' : 'Zur Katalogsammlung hinzufügen') + '</button><button type="button" class="btn btn-ghost w-full mt-3" id="catalog-to-scan">Barcode erfassen</button>';
+    $("#catalog-collect").addEventListener("click", () => {
+      state.collected=collected ? state.collected.filter(id=>id!==product.id) : [...state.collected,product.id];
+      save();renderAll();closeModal("modal-scan");
+      toast(collected ? "Aus Katalogsammlung entfernt" : "Zur Katalogsammlung hinzugefügt");
+    });
     $("#catalog-to-scan").addEventListener("click", () => { closeModal("modal-scan"); showView("scan"); $("#manual-ean").focus(); });
     openModal("modal-scan");
   }
@@ -851,7 +859,7 @@
     $("#btn-reset").addEventListener("click", () => {
       if (!confirm("Wirklich ALLE Daten löschen? Vault, Bewertungen, Notizen und Koffein-Verlauf gehen unwiderruflich verloren.")) return;
       try { localStorage.removeItem(LS_KEY); localStorage.removeItem(LS_IMG_KEY); localStorage.removeItem("monsterTracker.collectionBackup.v1"); MonsterDB.clearMappings(); } catch (e) { /* ignorieren */ }
-      state = { cans: {}, log: [], custom: {} };
+      state = { cans: {}, log: [], custom: {}, collected: [] };
       detailEan = null;
       $$(".modal").forEach(m => m.classList.add("hidden"));
       document.body.style.overflow = "";
