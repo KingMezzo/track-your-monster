@@ -418,7 +418,17 @@
     modal.querySelector("button, input, select, textarea").focus({preventScroll:true});
   }
   function closeModal(id) {
-    $("#" + id).classList.add("hidden");
+    const modal=$("#"+id);
+    if(!modal.classList.contains("hidden") && !matchMedia("(prefers-reduced-motion: reduce)").matches){
+      const ghost=modal.cloneNode(true),style=getComputedStyle(modal);
+      ghost.removeAttribute("id");ghost.className="modal-ghost";ghost.inert=true;ghost.setAttribute("aria-hidden","true");
+      ghost.querySelectorAll('[id]').forEach(node=>node.removeAttribute('id'));
+      Object.assign(ghost.style,{position:"fixed",inset:"0",zIndex:style.zIndex,display:style.display,alignItems:style.alignItems,justifyContent:style.justifyContent,padding:style.padding,background:style.background,pointerEvents:"none"});
+      document.body.append(ghost);
+      ghost.animate([{opacity:1},{opacity:0}],{duration:140,easing:"ease-out"}).finished.finally(()=>ghost.remove());
+      ghost.querySelector('.modal-card')?.animate([{transform:"none"},{transform:"translateY(8px) scale(.98)"}],{duration:140,easing:"ease-out"});
+    }
+    modal.classList.add("hidden");
     if (!$$(".modal").some(m => !m.classList.contains("hidden"))) {
       document.body.style.overflow = "";
       if (modalTrigger && modalTrigger.isConnected) modalTrigger.focus({preventScroll:true});
@@ -698,6 +708,10 @@
 
   /* ---------- Events ---------- */
   function bindEvents() {
+    const haptics=$("#haptics-enabled");
+    try{haptics.checked=localStorage.getItem("monsterTracker.haptics.v1")!=="off";}catch(_){}
+    haptics.addEventListener("change",()=>{try{localStorage.setItem("monsterTracker.haptics.v1",haptics.checked?"on":"off");}catch(_){}});
+    document.addEventListener("click",e=>{if(haptics.checked && e.isTrusted && e.target.closest('button:not(:disabled),summary')){try{navigator.vibrate?.(8);}catch(_){}}});
     // Navigation
     $$(".nav-btn").forEach(b => b.addEventListener("click", () => showView(b.dataset.view)));
     document.addEventListener("click", e => {

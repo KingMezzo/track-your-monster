@@ -163,6 +163,8 @@ async function screenshot(name) {
   await click('[data-catalog="mango-loco"]');
   assert.match(await evaluate('document.querySelector("#scan-modal-body img").getAttribute("src")'), /monster-mango-loco.webp$/);
   assert.equal(await evaluate('document.querySelector("#scan-confirm")'), null, 'catalog is read-only');
+  const center=await evaluate(`(()=>{const b=document.querySelector('#catalog-to-scan').getBoundingClientRect(),m=document.querySelector('#modal-scan .modal-card').getBoundingClientRect();return Math.abs(b.left+b.width/2-m.left-m.width/2)})()`);
+  assert.ok(center<2,'barcode action is centered');
   await click('#catalog-to-scan');
   await input('#manual-ean','5060517888510');
   await evaluate('document.querySelector("#manual-form").requestSubmit()');
@@ -188,7 +190,7 @@ async function screenshot(name) {
   await click('[data-star="4"]');
   await input('#detail-note', 'Schmeckt gut.');
   await click('[data-close="modal-detail"]');
-  await click('[data-view="health"]');
+  await click('[data-goto="health"]');
   assert.equal(await evaluate('document.querySelector("#health-total").textContent'), '305');
   // Unknown barcode while offline → catalog assignment → next scan works locally.
   await click('[data-view="scan"]');
@@ -228,10 +230,19 @@ async function screenshot(name) {
   for (const width of [320, 768, 1024]) {
     await cdp('Emulation.setDeviceMetricsOverride', { width, height: 900, deviceScaleFactor: 1, mobile: width < 760 });
     for (const view of ['scan', 'catalog', 'health', 'settings']) {
-      await click(view === 'settings' ? '[data-goto="settings"]' : '[data-view="' + view + '"]');
+      await click(['settings','health'].includes(view) ? '[data-goto="'+view+'"]' : '[data-view="' + view + '"]');
       assert.equal(await evaluate('document.documentElement.scrollWidth <= innerWidth'), true, view + ' overflow at ' + width);
     }
   }
+  await click('[data-goto="settings"]');
+  await evaluate(`window.__vibrations=[];Object.defineProperty(navigator,'vibrate',{configurable:true,value:n=>window.__vibrations.push(n)});`);
+  async function trustedClick(selector){const point=await evaluate(`(()=>{const b=document.querySelector(${JSON.stringify(selector)}).getBoundingClientRect();return {x:b.left+b.width/2,y:b.top+b.height/2}})()`);await cdp('Input.dispatchMouseEvent',{type:'mousePressed',button:'left',clickCount:1,...point});await cdp('Input.dispatchMouseEvent',{type:'mouseReleased',button:'left',clickCount:1,...point});}
+  await trustedClick('[data-goto="health"]');assert.equal(await evaluate('window.__vibrations.length'),1);
+  await click('[data-goto="settings"]');await click('#haptics-enabled');
+  await trustedClick('[data-goto="health"]');assert.equal(await evaluate('window.__vibrations.length'),1);
+  await cdp('Page.reload');await until('!!document.querySelector("#haptics-enabled") && !!window.MonsterDB');
+  assert.equal(await evaluate('document.querySelector("#haptics-enabled").checked'),false,'haptics preference survives reload');
+  assert.equal(await evaluate('!!document.querySelector(".bottom-nav [data-view=account]") && !document.querySelector(".bottom-nav [data-view=health]")'),true);
   // A pre-existing collection keeps ratings/notes and replaces stale remote images.
   await evaluate(`localStorage.removeItem('monsterTracker.barcodeMap.v2');localStorage.setItem('monsterTracker.barcodeMap.v1',JSON.stringify({'05060337500401':'original'}));localStorage.setItem('monsterTracker.v1', JSON.stringify({cans:{'5060337500401':{count:2,rating:4,tags:['Fruchtig'],note:'Alte Notiz',first:1}},log:[],custom:{'5060337500401':{ean:'5060337500401',name:'Monster Energy',sub:'Original Green',mg:160,image:'https://old.openfoodfacts.org/photo.jpg'}}}));`);
   await cdp('Page.reload');

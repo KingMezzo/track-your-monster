@@ -25,6 +25,7 @@
     <button class="header-settings" type="button" data-goto="settings" aria-label="Einstellungen" title="Einstellungen">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M4 7h16M4 17h16"/><circle cx="9" cy="7" r="3"/><circle cx="15" cy="17" r="3"/></svg>
     </button>
+    <button class="header-settings header-health" type="button" data-goto="health" aria-label="Koffein" title="Koffein"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M2 12h5l3-8 4 16 3-8h5"/></svg></button>
   </header>
 
   <nav class="bottom-nav" aria-label="Hauptnavigation">
@@ -40,9 +41,7 @@
     <button class="nav-btn" data-view="friends" type="button">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><circle cx="9" cy="7" r="3"/><path d="M2 21v-3a7 7 0 0 1 14 0v3M16 4a3 3 0 0 1 0 6M22 21v-3a7 7 0 0 0-5-6"/></svg><span>Freunde</span>
     </button>
-    <button class="nav-btn" data-view="health" type="button">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M2 12h5l3-8 4 16 3-8h5"/></svg><span>Koffein</span>
-    </button>
+    <button class="nav-btn" data-view="account" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 22v-3a8 8 0 0 1 16 0v3"/></svg><span>Profil</span></button>
 
   </nav>
 
@@ -157,8 +156,7 @@
     </section>
 
     <section id="view-account" class="view hidden" aria-labelledby="account-title">
-      <button class="account-text-button" type="button" data-goto="settings">← Einstellungen</button>
-      <div class="page-heading"><h1 id="account-title" tabindex="-1">Konto &amp; Freigaben</h1></div>
+      <div class="page-heading"><h1 id="account-title" tabindex="-1">Profil</h1></div>
       <div id="account-settings-guest" class="panel"><p>Melde dich an, um dein Profil und deine Freigaben zu verwalten.</p><button class="btn btn-neon" type="button" data-goto="friends">Zur Anmeldung</button></div>
       <div id="account-member" class="hidden" aria-busy="false">
         <span id="account-identity" class="sr-only"></span>
@@ -171,7 +169,9 @@
 
     <section id="view-settings" class="view hidden" aria-labelledby="settings-title">
       <div class="page-heading"><h1 id="settings-title">Einstellungen</h1></div>
-      <button class="settings-account-link" type="button" data-goto="account"><span><strong>Konto &amp; Freigaben</strong><span class="hint">Profil, Sammlungsfreigabe und Anmeldung</span></span><span aria-hidden="true">→</span></button>
+      <button class="settings-account-link" type="button" data-goto="account"><span><strong>Mein Profil</strong><span class="hint">Profil und Anmeldung</span></span><span aria-hidden="true">→</span></button>
+      <div id="settings-social-root"></div>
+      <label class="panel haptics-setting"><span>Haptisches Feedback</span><input id="haptics-enabled" type="checkbox" role="switch"></label>
       <div class="settings-layout"><div class="panel"><h2>App</h2><p id="install-help" class="hint">Über das Browsermenü installieren.</p><button id="btn-install" class="btn btn-neon mt-4 hidden" type="button">App installieren</button><p id="catalog-sync-status" class="hint" role="status">Gespeicherter Katalog</p><p id="offline-help" class="hint">Nach dem ersten Laden offline nutzbar.</p></div><div class="panel"><h2>Daten &amp; Konto</h2><details class="settings-reset"><summary>Lokale Daten löschen</summary><p class="hint">Löscht Sammlung, Bewertungen, Notizen, Verlauf und Barcode-Zuordnungen auf diesem Gerät.</p><button id="btn-reset" class="btn btn-danger" type="button">Lokale Daten löschen</button></details><details class="settings-reset" id="account-delete-details"><summary>Onlinekonto löschen</summary><p class="hint">Löscht dein Konto, Profil, Freunde und Freigaben dauerhaft. Die lokale Sammlung bleibt erhalten.</p><p id="account-delete-login" class="hint">Bitte zuerst anmelden.</p><form id="account-delete-form" class="hidden"><label class="label" for="account-delete-password">Mit deinem Passwort bestätigen</label><input id="account-delete-password" class="input w-full" type="password" autocomplete="current-password" required maxlength="128"><button id="account-delete-submit" class="btn btn-danger mt-3" type="submit">Konto endgültig löschen</button></form></details><p id="account-delete-result" role="status" class="hint"></p></div></div>
     </section>
     <footer class="app-footer"><span>TRACK YOUR MONSTER</span></footer>

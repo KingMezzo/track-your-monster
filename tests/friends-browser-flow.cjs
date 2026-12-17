@@ -7,6 +7,7 @@ module.exports=async({cdp,evaluate,until,click,input,screenshot,assert,calls,pee
     assert.equal(await evaluate('!!document.querySelector('+JSON.stringify(selector)+')?.getClientRects().length'),true,'visible action '+name);
     await click(selector);
   }
+  const settings=()=>click('.header-settings:not(.header-health)');
   const home=()=>click('[data-view="friends"]');
   async function account(){await click('.header-settings');await click('.settings-account-link');await until('!document.querySelector("#view-account").classList.contains("hidden")');}
   async function layouts(label){for(const width of [320,390,768,1440]){
@@ -76,6 +77,7 @@ module.exports=async({cdp,evaluate,until,click,input,screenshot,assert,calls,pee
   await evaluate(`localStorage.setItem('monsterTracker.v1',JSON.stringify({cans:{'catalog:original':{count:17,rating:4,tags:['Fruchtig'],note:'NEVER UPLOAD THIS NOTE',first:1},'catalog:ultra-white':{count:1,rating:0,tags:[],note:'',first:2},'12345678':{count:1,rating:3,tags:[],note:'',first:3}},log:[{ts:1,mg:160}],custom:{'12345678':{ean:'12345678',name:'Eigene Sorte',sub:'',identificationVersion:2}}}))`);
   await cdp('Page.reload');await until('window.MonsterFriends?.state.phase==="ready"');
   await account();
+  await settings();
   const publishes=()=>calls.filter(c=>c.route==='/api/tym/friends' && c.body.action==='publish');
   assert.equal(publishes().length,0,'no publication without explicit consent');
   assert.equal(await evaluate('document.querySelector("[data-social=preview]")'),null);
@@ -118,19 +120,20 @@ module.exports=async({cdp,evaluate,until,click,input,screenshot,assert,calls,pee
   await evaluate('delete MonsterFriends.state.data.achievementDefinitions[0].rarity');
 
 
+  await settings();
   await click('#social-settings [name="shareAchievements"]');
   await click('#social-settings [name="leagueEnabled"]');
   await evaluate('document.querySelector("#social-settings").requestSubmit()');
   await until('MonsterFriends.state.data.settings.leagueEnabled===true');
   assert.equal(calls.filter(c=>c.body.action==='social-settings').at(-1).body.leagueEnabled,true);
   await home();assert.equal(await evaluate('document.querySelectorAll(".league-list li").length'),1);
-  await account();
+  await settings();
   const payload=JSON.stringify(publishes()[0].body);
   assert.ok(!/NEVER UPLOAD|"(?:note|count|log|mg|first|ean)"\s*:/.test(payload),payload);
   assert.equal(publishes()[0].body.entries[0].rating,4);
   await click('#friend-reviews');
   assert.equal(await evaluate('document.querySelector("#friend-reviews").checked'),false);
-  assert.match(await evaluate('document.querySelector("#account-social-root [data-social=save-sharing]").textContent'),/Einstellungen aktualisieren/);
+  assert.match(await evaluate('document.querySelector("#settings-social-root [data-social=save-sharing]").textContent'),/Einstellungen aktualisieren/);
   assert.equal(publishes().length,1,'toggle is a draft until settings are saved');
   await action('save-sharing');await until('MonsterFriends.state.data.publication.shareReviews===false');
   assert.equal(publishes()[1].body.entries[0].rating,undefined);
@@ -179,7 +182,7 @@ module.exports=async({cdp,evaluate,until,click,input,screenshot,assert,calls,pee
   await click('[data-social="select-can"]');
   assert.match(await evaluate('document.querySelector(".vending-display").textContent'),/Bewertung privat/);
   peerSettings.reviews=true;
-  await account();await layouts('account');
+  await settings();await layouts('settings');
   await cdp('Emulation.setDeviceMetricsOverride',{width:390,height:844,deviceScaleFactor:1,mobile:true});await screenshot('account-sharing-mobile');
   await click('#friend-collection');
   assert.equal(await evaluate('document.querySelector("#friend-reviews").checked'),false);
