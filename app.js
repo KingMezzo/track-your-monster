@@ -708,6 +708,11 @@
 
   /* ---------- Events ---------- */
   function bindEvents() {
+    document.addEventListener("toggle",event=>{
+      const details=event.target;
+      if(details.tagName!=="DETAILS" || !details.open || matchMedia('(prefers-reduced-motion: reduce)').matches)return;
+      [...details.children].filter(node=>node.tagName!=="SUMMARY").forEach(node=>node.animate([{opacity:0,transform:'translateY(-5px)'},{opacity:1,transform:'none'}],{duration:220,easing:'ease-out'}));
+    },true);
     const haptics=$("#haptics-enabled");
     try{haptics.checked=localStorage.getItem("monsterTracker.haptics.v1")!=="off";}catch(_){}
     haptics.addEventListener("change",()=>{try{localStorage.setItem("monsterTracker.haptics.v1",haptics.checked?"on":"off");}catch(_){}});

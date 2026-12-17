@@ -9,7 +9,7 @@ module.exports=async({cdp,evaluate,until,click,input,screenshot,assert,calls,pee
   }
   const settings=()=>click('.header-settings:not(.header-health)');
   const home=()=>click('[data-view="friends"]');
-  async function account(){await click('.header-settings');await click('.settings-account-link');await until('!document.querySelector("#view-account").classList.contains("hidden")');}
+  async function account(){await click('.header-settings');await click('[data-view="account"]');await until('!document.querySelector("#view-account").classList.contains("hidden")');}
   async function layouts(label){for(const width of [320,390,768,1440]){
     await cdp('Emulation.setDeviceMetricsOverride',{width,height:900,deviceScaleFactor:1,mobile:width<760});
     assert.equal(await evaluate('document.documentElement.scrollWidth<=innerWidth'),true,label+' overflow at '+width);

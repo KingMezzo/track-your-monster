@@ -73,7 +73,7 @@ module.exports = async function installAccountFlow({socket,cdp,evaluate,until,cl
     await until('window.MonsterAccount?.state.phase==="ready"');
     assert.ok(calls.some(c=>c.route.endsWith('/auth-refresh')));
     await click('[data-view="friends"]');
-    await click('.header-settings');await click('.settings-account-link');await click('#account-logout');
+    await click('.header-settings');await click('[data-view="account"]');await click('#account-logout');
     assert.equal(await evaluate('localStorage.getItem("monsterTracker.auth.v1")'),null);
     assert.equal(await evaluate('localStorage.getItem("monsterTracker.v1")'),personal);
     await click('#account-show-register');
