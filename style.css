@@ -699,3 +699,5 @@ details[open]>*:not(summary) {animation:appear .2s ease-out}
 @media(prefers-reduced-motion:reduce){.modal:not(.hidden),.modal:not(.hidden)>.modal-card,details[open]>*:not(summary){animation:none}}
 
 .app-header>.header-settings:not(.header-health){order:3}.header-health{order:2}.app-header .header-caffeine{order:1}
+
+.haptics-setting .sharing-switch {width:48px;height:28px;flex-shrink:0}

@@ -18,6 +18,7 @@
       $("login-password").value="";
       $("register-password").value="";$("register-confirm").value="";$("register-code").value="";
       render();
+      if(!matchMedia("(prefers-reduced-motion: reduce)").matches) $(next==="register"?"account-register":"account-login").animate([{opacity:0,transform:"translateY(8px)"},{opacity:1,transform:"none"}],{duration:220,easing:"ease-out"});
       if (focus) $(next==="register" ? "register-code" : "login-username").focus();
     }
     function render() {

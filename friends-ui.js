@@ -115,7 +115,7 @@
     document.addEventListener("click",()=>setTimeout(showAward,0));
     function socialFeatures(d) {
       const settings=d.settings || {};
-      return `<section class="panel"><h2>Deine Abzeichen</h2>${medalCards(d.achievementDefinitions || [],eligibleEntries())}<p class="hint">Freunde sehen Abzeichen nur bei geteilter Sammlung und aktivierter Sichtbarkeit.</p></section><section class="panel profile-feature-settings"><h2>Freundesfeatures</h2><form id="social-settings"><label class="sharing-setting"><span>Abzeichen für Freunde sichtbar</span><input type="checkbox" name="shareAchievements" ${settings.shareAchievements?'checked':''}></label><label class="sharing-setting"><span>An der dauerhaften Freundesliga teilnehmen</span><input type="checkbox" name="leagueEnabled" ${settings.leagueEnabled?'checked':''} ${!d.publication.shared?'disabled':''}></label>${!d.publication.shared?'<p class="hint">Für die Liga zuerst die Sammlung teilen.</p>':''}<button type="submit" class="btn btn-neon">Freundesfeatures speichern</button></form></section>`;
+      return `<section class="panel"><h2>Deine Abzeichen</h2>${medalCards(d.achievementDefinitions || [],eligibleEntries())}<p class="hint">Freunde sehen Abzeichen nur bei geteilter Sammlung und aktivierter Sichtbarkeit.</p></section><section class="panel profile-feature-settings"><h2>Freundesfeatures</h2><form id="social-settings"><label class="sharing-setting"><span>Abzeichen für Freunde sichtbar</span><input class="sharing-switch" role="switch" type="checkbox" name="shareAchievements" ${settings.shareAchievements?'checked':''}></label><label class="sharing-setting"><span>An der dauerhaften Freundesliga teilnehmen</span><input class="sharing-switch" role="switch" type="checkbox" name="leagueEnabled" ${settings.leagueEnabled?'checked':''} ${!d.publication.shared?'disabled':''}></label>${!d.publication.shared?'<p class="hint">Für die Liga zuerst die Sammlung teilen.</p>':''}<button type="submit" class="btn btn-neon">Freundesfeatures speichern</button></form></section>`;
     }
     function league(d) {
       if(!d.settings?.leagueEnabled || !d.publication.shared)return '<section class="panel"><h2>Freundesliga</h2><p class="hint">Aktiviere die Teilnahme in den Einstellungen, sobald deine Sammlung geteilt ist.</p></section>';
@@ -236,9 +236,18 @@
         if (busy) root.querySelectorAll("button,input,select").forEach(el => el.disabled = true);
       }
       if (busy) headingActions.querySelectorAll("button").forEach(el => el.disabled = true);
+      animateScreens();
       window.scrollTo({top:scroll,behavior:"instant"});
     }
 
+    let transitionKey="";
+    function animateScreens(){
+      const key=navigation.page+":"+view+":"+accountView;
+      if(key===transitionKey)return;transitionKey=key;
+      if(matchMedia('(prefers-reduced-motion: reduce)').matches)return;
+      const root=document.querySelector('.view:not(.hidden)');
+      root?.animate([{opacity:0,transform:'translateY(9px)'},{opacity:1,transform:'none'}],{duration:240,easing:'cubic-bezier(.16,1,.3,1)'});
+    }
     function go(next) { ++detailRequest; if(!["friend","compare"].includes(next))detailTarget="";view = next; error = notice = ""; render(true); title.focus({preventScroll:true}); window.scrollTo({top:0,behavior:"instant"}); navigation.settled(); }
     function navigateFriends(next) { document.querySelector('[data-view="friends"]').click(); go(next); }
     async function run(fn, area) {
