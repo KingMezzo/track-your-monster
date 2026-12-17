@@ -26,6 +26,25 @@ function publication(app, id, owner) {
     ...(owner ? {source:p.getString("source")} : {})};
 }
 function definitions(app) {
+  if (app.findAllCollections().some(collection => collection.name==="auszeichnungen")) {
+    const catalog=new Map(find(app,"catalog_products","").map(row=>[row.id,row.getString("catalogId")]));
+    const rarities={"Gewöhnlich":"common","Bombastisch":"bombastic","Toxisch legendär":"legendary"};
+    const colors={Grau:"common","Grün":"bombastic",Gold:"legendary"};
+    return find(app,"auszeichnungen","aktiv = true").map(row=>{
+      const condition=row.getString("bedingung");
+      const specific=condition==="Bestimmte Sorten sammeln";
+      const rarity=condition==="Sorten sammeln" ? "" : rarities[row.getString("seltenheit")] || "";
+      const ids=specific ? row.getStringSlice("sorten").map(id=>catalog.get(id)).filter(Boolean) : [];
+      if (specific && !ids.length) return null;
+      return {
+        slug:row.getString("kennung"),title:row.getString("name"),description:row.getString("beschreibung"),
+        symbol:row.getString("symbol"),rule:condition==="Seltenheit sammeln" || rarity ? "rarity_count" : "collection_count",
+        rarity,threshold:row.getInt("anzahl"),catalogIds:ids,
+        badgeTier:colors[row.getString("medaillenfarbe")] || "common",sortOrder:row.getInt("reihenfolge"),
+        hideUntilEarned:row.getBool("vorher_verbergen"),privateBadge:row.getBool("nur_fuer_mich")
+      };
+    }).filter(Boolean).sort((a,b)=>a.sortOrder-b.sortOrder || a.slug.localeCompare(b.slug));
+  }
   return find(app,"achievement_definitions","active = true").map(r=>({
     slug:r.getString("slug"),title:r.getString("title"),description:r.getString("description"),
     symbol:r.getString("symbol"),rule:r.getString("rule"),rarity:r.getString("rarity"),threshold:r.getInt("threshold"),

@@ -1,48 +1,43 @@
-# Neue Auszeichnungen in PocketBase anlegen
+# Auszeichnungen in PocketBase anlegen
 
-Mit dieser Anleitung legst du eine neue Auszeichnung über das PocketBase-Dashboard an. Du musst dafür keinen Code ausführen und keine Datei hochladen. Voraussetzung: Die Collection `achievement_definitions` ist bereits eingerichtet.
+Öffne im PocketBase-Dashboard **Collections → auszeichnungen → New record**. Ein Datensatz entspricht einer Auszeichnung.
 
-## Beispiel: Drei bombastische Sorten
+Die bisherigen Datensätze wurden aus `achievement_definitions` übernommen. Sobald die aktualisierte Serverdatei `friends-lib.js` auf dem Raspberry Pi läuft, liest die App die Auszeichnungen aus `auszeichnungen`.
 
-1. Öffne dein privates **PocketBase-Dashboard** und melde dich als Administrator an.
-2. Klicke links auf **Collections** und öffne **`achievement_definitions`**.
-3. Klicke auf **New record** beziehungsweise **Neuer Datensatz**.
-4. Trage die folgenden Werte ein:
+## Beispiel: Bombastisches Trio
 
-   | Feld | Wert für dieses Beispiel | Bedeutung |
-   | --- | --- | --- |
-   | `slug` | `drei-bombastische-funde` | Eindeutige technische Kennung. Verwende Kleinbuchstaben, Zahlen und Bindestriche; keine Leerzeichen oder Umlaute. Maximal 80 Zeichen. |
-   | `title` | `Bombastisches Trio` | Der Name auf der Auszeichnung. Maximal 80 Zeichen. |
-   | `description` | `Dokumentiere drei bombastische Sorten.` | Erklärung für Nutzer. Maximal 300 Zeichen. |
-   | `symbol` | `★` | Kurzes Textsymbol in der Medaille, maximal 8 Zeichen. |
-   | `active` | **Eingeschaltet** | Nur aktive Auszeichnungen erscheinen in der App. |
-   | `rule` | `rarity_count` | Zählt Sorten einer bestimmten Seltenheitsstufe. |
-   | `rarity` | `bombastic` | Die zu zählende Stufe. |
-   | `threshold` | `3` | So viele unterschiedliche passende Sorten sind erforderlich. |
+1. Trage unter **kennung** `bombastisches-trio` und unter **name** `Bombastisches Trio` ein.
+2. Wähle **bedingung → Seltenheit sammeln** und **seltenheit → Bombastisch**.
+3. Setze **anzahl** auf `3`. **sorten** bleibt leer.
+4. Wähle bei Bedarf **medaillenfarbe → Grün** und schalte **aktiv** ein.
+5. Speichere und öffne das Profil in der App.
 
-5. Klicke auf **Create** beziehungsweise **Erstellen**. Wenn PocketBase einen Fehler beim `slug` meldet, prüfe, ob die Kennung bereits verwendet wird.
-6. Öffne die App, melde dich an und aktualisiere sie. Im **Profil** erscheint die Auszeichnung mit ihrem Fortschritt oder als freigeschaltet.
+## Welche Bedingung passt?
 
-## Andere Bedingungen einstellen
+| Bedingung | Was du einträgst | Beispiel |
+| --- | --- | --- |
+| **Sorten sammeln** | `anzahl` | Beliebige 10 unterschiedliche Sorten |
+| **Seltenheit sammeln** | `anzahl` und `seltenheit` | 3 bombastische Sorten |
+| **Bestimmte Sorten sammeln** | `sorten` und `anzahl`. Optional auch `seltenheit`. | Original und Mango Loco auswählen. Bei Anzahl 1 genügt eine, bei Anzahl 2 zählen beide. |
 
-Zurzeit gibt es zwei Regeltypen:
+Jede Katalogsorte zählt einmal und braucht eine zentral bestätigte Barcode-Zuordnung. Bei bestimmten Sorten kannst du die Katalogeinträge über die Verknüpfung auswählen.
 
-| Ziel | `rule` | `rarity` | Beispiel für `threshold` |
-| --- | --- | --- | --- |
-| Beliebige unterschiedliche Katalogsorten zählen | `collection_count` | Leer lassen | `10` |
-| Unterschiedliche Sorten einer Seltenheit zählen | `rarity_count` | `common`, `bombastic` oder `legendary` | `3` |
+## Alle Felder
 
-Die Werte für `rarity` bedeuten: `common` = Gewöhnlich, `bombastic` = Bombastisch, `legendary` = Toxisch legendär. `threshold` muss eine ganze Zahl zwischen 1 und 5000 sein. Jede Sorte zählt einmal, auch wenn sie mehrfach erfasst wurde.
+| Feld | Mögliche Werte und Wirkung |
+| --- | --- |
+| `kennung` | Eindeutiger Name für die Wiedererkennung. Bis zu 80 Kleinbuchstaben, Zahlen und Bindestriche. Bei bestehenden Auszeichnungen möglichst beibehalten. |
+| `name` | Anzeigename, bis zu 80 Zeichen. |
+| `beschreibung` | Optionaler Text auf der Karte und beim Freischalten, bis zu 300 Zeichen. |
+| `symbol` | Optionales Zeichen auf der Medaille, bis zu 8 Zeichen. Leer ergibt ◆. |
+| `aktiv` | **Ein** wertet die Auszeichnung aus. **Aus** blendet sie aus. |
+| `bedingung` | Eine der drei Bedingungen aus der Tabelle oben. |
+| `anzahl` | Ganze Zahl von 1 bis 5000. So viele passende Sorten sind nötig. |
+| `seltenheit` | **Gewöhnlich**, **Bombastisch** oder **Toxisch legendär**. Bei **Seltenheit sammeln** erforderlich. Bei **Bestimmte Sorten sammeln** optionaler zusätzlicher Filter. Bei **Sorten sammeln** leer lassen. |
+| `sorten` | Katalogeinträge für **Bestimmte Sorten sammeln** auswählen. Bei den anderen Bedingungen leer lassen. |
+| `medaillenfarbe` | **Grau**, **Grün** oder **Gold**. Leer ergibt Grau. |
+| `reihenfolge` | Kleinere Zahlen erscheinen zuerst. Leer entspricht 0. Bei Gleichstand entscheidet die Kennung. |
+| `vorher_verbergen` | **Ein** zeigt die Auszeichnung erst beim Erreichen. **Aus** zeigt vorher den Fortschritt im eigenen Profil. |
+| `nur_fuer_mich` | **Ein** hält die Auszeichnung im eigenen Profil. Bei **Aus** können bestätigte Freunde die erreichte Auszeichnung sehen, wenn Sammlung und Abzeichen mit ihnen geteilt werden. |
 
-Beispiel für zehn Sorten: `slug` = `zehn-funde`, `title` = `Entdecker`, `rule` = `collection_count`, `rarity` leer, `threshold` = `10` und `active` eingeschaltet. Ergänze eine Beschreibung und ein Symbol und speichere den Datensatz.
-
-Die Einstufung einer Sorte bearbeitest du in der Collection **`catalog_products`** im Feld **`rarity`**. Neue Arten von Bedingungen, zum Beispiel eine Auszeichnung für einen Freundschaftsvergleich, lassen sich mit diesen beiden Regeln nicht anlegen; dafür muss zuerst die App erweitert werden.
-
-## Bearbeiten und prüfen
-
-- Öffne einen vorhandenen Datensatz in `achievement_definitions`, ändere die gewünschten Felder und klicke auf **Save**. Die `slug`-Kennung sollte nach Möglichkeit gleich bleiben, damit die App die Auszeichnung wiedererkennt.
-- Schalte `active` aus und speichere, um eine Auszeichnung auszublenden.
-- Die Auszeichnung wird aus dem aktuellen Sammlungsstand berechnet. Wird eine benötigte Sorte entfernt oder ihre Seltenheit geändert, kann sie wieder verschwinden. Beim erneuten Erreichen kann die Animation erneut erscheinen.
-- Für die Wertung zählen unterschiedliche Katalogsorten mit zentral bestätigter Barcode-Zuordnung. Noch ungeprüfte Zuordnungen zählen erst nach der Bestätigung. Alte reine Katalogeinträge ohne passenden Barcode zählen nicht.
-- Zur Anzeige der Auszeichnungen und Animation ist aktuell ein Konto erforderlich. Freunde sehen freigegebene Auszeichnungen nur, wenn die Sammlung geteilt und die Sichtbarkeit aktiviert ist.
-- Falls eine neue Auszeichnung nicht erscheint: `active`, Regel, Schwelle und Seltenheit kontrollieren; anschließend App und Verbindung aktualisieren. Falls ein Barcode noch nicht zentral bestätigt ist, in `barcode_reviews` seinen Prüfstatus kontrollieren.
+Wenn die Auszeichnung ausbleibt, prüfe **aktiv**, die Bedingung und die Anzahl. Bei einer Sortenauswahl darf die Anzahl höchstens so groß sein wie die Zahl der passenden ausgewählten Sorten. Den Barcode-Prüfstatus findest du in `barcode_reviews`.
