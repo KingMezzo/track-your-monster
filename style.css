@@ -563,6 +563,21 @@ textarea.input { width: 100%; resize: vertical; min-height: 100px; line-height: 
 .league-details summary {cursor:pointer;font-weight:700}
 .league-details li {display:grid;justify-items:start;gap:5px;border-bottom:1px solid var(--border);padding:10px 0}
 .league-details li:last-child {border-bottom:0}
+.league-flames {list-style:none;padding:0;display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;margin:12px 0}
+.league-details .league-flames li {justify-items:center;border:0;padding:0}
+.league-flame {display:inline-flex;color:var(--muted)}
+.league-flame svg {width:clamp(20px,5vw,32px);fill:transparent;stroke:currentColor;stroke-width:1.5;stroke-linejoin:round}
+.league-flame.lit {color:#ff9e46}
+.league-flame.lit svg {fill:currentColor}
+.award-stage .league-flame svg {width:clamp(72px,25vw,132px);filter:drop-shadow(0 0 16px #ff9e4680)}
+@media (prefers-reduced-motion:no-preference) {
+  .league-flame.ignite {animation:league-ignite .55s ease-out both}
+}
+@keyframes league-ignite {
+  0% {transform:scale(.6);opacity:.2}
+  65% {transform:scale(1.18);opacity:1}
+  100% {transform:scale(1);opacity:1}
+}
 .league-shelf-form {display:flex;flex-wrap:wrap;gap:6px}
 .league-shelf-form select {max-width:100%}
 .league-medal,.league-milestone[data-level="3"] strong {color:#dc9a70}

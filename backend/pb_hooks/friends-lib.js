@@ -158,7 +158,7 @@ function act(app,id,body) {
     if(!r || blocked(r) || r.getString("status")!=="accepted") throw new ForbiddenError("Dieses Profil ist nicht mehr verfügbar.");
     return {achievements:medals(app,body.target,definitions(app)),person:identity(app,body.target,false), publication:publication(app,body.target,false)};
   }
-  if (["league-sync","league-shelf","league-compare","league-favorite","league-sharing"].includes(action)) {
+  if (["league-sync","league-shelf","league-compare"].includes(action)) {
     const pub=publication(app,id,true);
     if (!features(app,id).leagueEnabled || !pub.shared) throw new ForbiddenError("Aktiviere zuerst die Freundesliga.");
     if (action==="league-sync") {
@@ -170,17 +170,10 @@ function act(app,id,body) {
       if (!product) throw new BadRequestError("Diese Sorte ist nicht in deiner geteilten Sammlung.");
       return monthly.score(app,id,now,(award,active) => {if (award("shelf",product.catalogId,product.name)) active();});
     }
-    if (action==="league-compare") {
-      if (typeof body.target!=="string" || !contacts(app,id).includes(body.target) || !publication(app,body.target,false)?.shared) {
-        throw new ForbiddenError("Dieser Dosenvergleich ist nicht verfügbar.");
-      }
-      return monthly.score(app,id,now,(award,active) => {award("compare","compare","Dosenvergleich geöffnet");active();});
+    if (typeof body.target!=="string" || !contacts(app,id).includes(body.target) || !publication(app,body.target,false)?.shared) {
+      throw new ForbiddenError("Dieser Dosenvergleich ist nicht verfügbar.");
     }
-    const favorite=action==="league-favorite";
-    if (favorite && !identity(app,id,false).favoriteCatalogId) throw new BadRequestError("Wähle zuerst dein Lieblingsmonster im Profil.");
-    return monthly.score(app,id,now,(award,active) => {
-      if (award(favorite ? "favorite" : "sharing",action,favorite ? "Lieblingsmonster bestätigt" : "Sammlungsfreigabe bestätigt")) active();
-    });
+    return monthly.score(app,id,now,(award,active) => {award("compare","compare","Dosenvergleich geöffnet");active();});
   }
   if(action==="social-settings") {
     if(typeof body.shareAchievements!=="boolean" || typeof body.leagueEnabled!=="boolean" || Object.keys(body).some(k=>!["action","shareAchievements","leagueEnabled"].includes(k)))throw new BadRequestError("Ungültige Einstellungen.");

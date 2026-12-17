@@ -12,7 +12,8 @@ module.exports = async function installAccountFlow({socket,cdp,evaluate,until,cl
   const now=new Date(), month=now.toISOString().slice(0,7);
   const endsAt=new Date(Date.UTC(now.getUTCFullYear(),now.getUTCMonth()+1,1)).toISOString();
   const leagueEvents=[],shelf=[];
-  const tasks=()=>[['find',20,5],['rating',10,10],['tag',5,10],['shelf',20,5],['compare',10,1,true],['activity',10,1,true],['favorite',10,1],['sharing',10,1]].map(([kind,points,limit,weekly])=>({kind,points,limit,weekly,count:leagueEvents.filter(x=>x.kind===kind).length}));
+  const day=now.toISOString().slice(0,10), weekStart=new Date(Date.parse(day)-(now.getUTCDay()+6)%7*86400000).toISOString().slice(0,10);
+  const tasks=()=>[['find',20,5],['rating',10,10],['tag',5,10],['shelf',20,5],['compare',10,1,true],['activity',10,1,true]].map(([kind,points,limit,weekly])=>({kind,points,limit,weekly,count:leagueEvents.filter(x=>x.kind===kind).length}));
   function league(){
     if (!settings.leagueEnabled || !publication.shared) return [];
     const points=35+leagueEvents.reduce((sum,e)=>sum+e.points,0);
@@ -20,7 +21,7 @@ module.exports = async function installAccountFlow({socket,cdp,evaluate,until,cl
     if (relation==='accepted' && peerSettings.available!==false) people.push({...other,points:52,level:2});
     return people.sort((a,b)=>b.points-a.points).map((person,i)=>({...person,rank:i+1}));
   }
-  const socialState=()=>({settings,achievementDefinitions,league:league(),leagueSeason:{month,endsAt,levels:[0,40,80,140,200],activityDays:1,shelf,events:leagueEvents,tasks:tasks(),history:[{month:'2026-01',points:100,level:3,rank:2,participants:3}]},self:{id,displayName:ownName||username,avatar:ownAvatar,favoriteCatalogId:ownFavorite},code:'ABCDEFGHIJKLMNOP',publication,
+  const socialState=()=>({settings,achievementDefinitions,league:league(),leagueSeason:{month,day,weekStart,endsAt,levels:[0,40,80,140,200],activityDays:Number(!!leagueEvents.length),activeDates:leagueEvents.length?[day]:[],shelf,events:leagueEvents,tasks:tasks(),history:[{month:'2026-01',points:100,level:3,rank:2,participants:3}]},self:{id,displayName:ownName||username,avatar:ownAvatar,favoriteCatalogId:ownFavorite},code:'ABCDEFGHIJKLMNOP',publication,
     friends:relation==='accepted' && peerSettings.available!==false?[{...other,shared:true,publishedAt:'2026-12-13T10:00:00Z'}]:[],incoming:relation==='incoming'?[other]:[],outgoing:relation==='outgoing'?[other]:[],blocks:relation==='blocked'?[other]:[]});
   socket.addEventListener('message',async event=>{
     const message=JSON.parse(event.data);
