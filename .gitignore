@@ -1,4 +1,5 @@
-/docs/
+/docs/*
+!/docs/auszeichnungen-anlegen.md
 /pb_data/
 /backend/*
 !/backend/pb_hooks/
@@ -20,3 +21,4 @@
 !/backend/pb_hooks/barcode-reviews.pb.js
 !/backend/pb_hooks/league-lib.js
 !/backend/pb_migrations/1797600000_monthly_league.js
+!/backend/pb_migrations/1797700000_achievement_options.js

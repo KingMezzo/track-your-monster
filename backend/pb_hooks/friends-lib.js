@@ -28,8 +28,11 @@ function publication(app, id, owner) {
 function definitions(app) {
   return find(app,"achievement_definitions","active = true").map(r=>({
     slug:r.getString("slug"),title:r.getString("title"),description:r.getString("description"),
-    symbol:r.getString("symbol"),rule:r.getString("rule"),rarity:r.getString("rarity"),threshold:r.getInt("threshold")
-  }));
+    symbol:r.getString("symbol"),rule:r.getString("rule"),rarity:r.getString("rarity"),threshold:r.getInt("threshold"),
+    catalogIds:r.getString("catalogIds").split(/[\s,]+/).filter(Boolean),
+    badgeTier:r.getString("badgeTier"),sortOrder:r.getInt("sortOrder"),
+    hideUntilEarned:r.getBool("hideUntilEarned"),privateBadge:r.getBool("privateBadge")
+  })).sort((a,b)=>a.sortOrder-b.sortOrder || a.slug.localeCompare(b.slug));
 }
 function qualified(app,id,rows) {
  const approved=new Set(find(app,"barcode_reviews","owner = {:id}",{id}).filter(r=>{
@@ -43,7 +46,9 @@ function earned(app, rows, rules) {
   const products=new Map(find(app,"catalog_products","").map(p=>[p.getString("catalogId"),p]));
   const ids=[...new Set(rows.map(x=>x.catalogId).filter(id=>products.has(id)))];
   return rules.filter(rule=>{
-    const count=rule.rule==="collection_count" ? ids.length : rule.rule==="rarity_count" && rule.rarity ? ids.filter(id=>products.get(id).getString("rarity")===rule.rarity).length : 0;
+    if (rule.privateBadge) return false;
+    const candidates=rule.catalogIds.length ? ids.filter(id=>rule.catalogIds.includes(id)) : ids;
+    const count=rule.rule==="collection_count" ? candidates.length : rule.rule==="rarity_count" && rule.rarity ? candidates.filter(id=>products.get(id).getString("rarity")===rule.rarity).length : 0;
     return rule.threshold>0 && count>=rule.threshold;
   });
 }

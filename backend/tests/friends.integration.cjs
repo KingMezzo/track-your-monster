@@ -15,6 +15,7 @@ for(const c of importSchema)assert.equal(new Set(c.fields.map(f=>f.id)).size,c.f
 fs.copyFileSync(path.join(root,'pb_migrations','1797400000_social_features.js'),path.join(migrations,'1797400000_social_features.js'));
 fs.copyFileSync(path.join(root,'pb_migrations','1797500000_barcode_reviews.js'),path.join(migrations,'1797500000_barcode_reviews.js'));
 fs.copyFileSync(path.join(root,'pb_migrations','1797600000_monthly_league.js'),path.join(migrations,'1797600000_monthly_league.js'));
+fs.copyFileSync(path.join(root,'pb_migrations','1797700000_achievement_options.js'),path.join(migrations,'1797700000_achievement_options.js'));
 // Preserve migrated fields when exercising the repeatable Dashboard import below.
 const profileSchema=importSchema.find(c=>c.name==='friend_profiles');
 profileSchema.fields.push({id:'boolsharemedals',name:'shareAchievements',type:'bool'},{id:'boolleagueon01',name:'leagueEnabled',type:'bool'});
@@ -97,8 +98,12 @@ const social=(token,body,status)=>call('/api/tym/friends',token,body,status);
   const product=(await call('/api/collections/catalog_products/records',admin.token)).items[0];
   const rarityUpdate=await fetch(base+'/api/collections/catalog_products/records/'+product.id,{method:'PATCH',headers:{Authorization:admin.token,'Content-Type':'application/json'},body:JSON.stringify({rarity:'legendary'})});assert.equal(rarityUpdate.status,200);
   assert.ok((await social(b,{action:'view',target:aid})).achievements.some(x=>x.slug==='legendary-find'),'database rarity change updates medals');
-  await call('/api/collections/achievement_definitions/records',admin.token,{slug:'test-new',title:'New database badge',description:'Editable',symbol:'X',active:true,rule:'collection_count',threshold:1});
+  const badge={title:'New database badge',description:'Editable',symbol:'X',active:true,rule:'collection_count',threshold:1};
+  await call('/api/collections/achievement_definitions/records',admin.token,{...badge,slug:'test-new',catalogIds:'original',badgeTier:'legendary'});
+  await call('/api/collections/achievement_definitions/records',admin.token,{...badge,slug:'test-other',catalogIds:'mango-loco'});
+  await call('/api/collections/achievement_definitions/records',admin.token,{...badge,slug:'test-private',catalogIds:'original',privateBadge:true});
   assert.ok((await social(b,{action:'view',target:aid})).achievements.some(x=>x.slug==='test-new'),'new database definition needs no app change');
+  assert.ok(!(await social(b,{action:'view',target:aid})).achievements.some(x=>['test-other','test-private'].includes(x.slug)));
   assert.equal((await social(a)).league[0].points,0,'existing collection does not earn retroactive points');
   await social(b,{...body,shareReviews:false,entries:[body.entries[0]]});
   await social(b,{action:'social-settings',shareAchievements:false,leagueEnabled:true});

@@ -119,6 +119,16 @@ Die Migration legt nur die neuen Felder und die Abzeichen-Collection an. Bereits
 
 ## 6. Abzeichen im Dashboard bearbeiten oder hinzufügen
 
+Mit der Migration `1797700000_achievement_options.js` kommen fünf optionale Felder hinzu. Die aktualisierten Dateien `friends-lib.js` und das Frontend werten sie aus:
+
+| Feld | Einstellung |
+| --- | --- |
+| `catalogIds` | Katalogkennungen durch Komma oder Leerzeichen trennen. Mit `threshold = 2` und `original, mango-loco` müssen beide Sorten vorliegen. Leer bedeutet alle Sorten, die zur Regel passen. |
+| `badgeTier` | Medaillenstil unabhängig von der Regel wählen. Leer übernimmt den bisherigen Stil. |
+| `sortOrder` | Kleinere Zahlen erscheinen zuerst. |
+| `hideUntilEarned` | Im eigenen Profil erst nach Freischaltung anzeigen. |
+| `privateBadge` | Nur im eigenen Profil anzeigen, auch wenn Abzeichen mit Freunden geteilt werden. |
+
 Öffne im Dashboard `achievement_definitions`. Du kannst vorhandene Datensätze bearbeiten oder über **New record** einen neuen anlegen:
 
 - `slug`: eindeutige Kennung aus Kleinbuchstaben, Zahlen und Bindestrichen, zum Beispiel `drei-funde`.
