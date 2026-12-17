@@ -569,6 +569,8 @@ textarea.input { width: 100%; resize: vertical; min-height: 100px; line-height: 
 .league-flame svg {width:clamp(20px,5vw,32px);fill:transparent;stroke:currentColor;stroke-width:1.5;stroke-linejoin:round}
 .league-flame.lit {color:#ff9e46}
 .league-flame.lit svg {fill:currentColor}
+.league-points-toast {display:none;position:fixed;inset:calc(10px + env(safe-area-inset-top)) 0 auto;margin:0 auto;width:max-content;max-width:calc(100% - 24px);z-index:200;pointer-events:none;padding:7px 13px;border:1px solid var(--neon);border-radius:999px;background:var(--surface);color:var(--neon);font-size:.875rem;font-weight:800;box-shadow:0 4px 16px #0007}
+.league-points-toast.visible {display:block}
 .award-stage .league-flame svg {width:clamp(72px,25vw,132px);filter:drop-shadow(0 0 16px #ff9e4680)}
 @media (prefers-reduced-motion:no-preference) {
   .league-flame.ignite {animation:league-ignite .55s ease-out both}

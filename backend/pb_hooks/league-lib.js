@@ -92,7 +92,7 @@ function score(app, owner, now, apply) {
   if (events.length===before) return {changed:false};
   row.load({events,points:events.reduce((sum,e) => sum+e.points,0)});
   app.save(row);
-  return {changed:true};
+  return {changed:true,pointsEarned:events.slice(before).reduce((sum,event)=>sum+event.points,0)};
 }
 function resetSource(app, owner) {
   const row=collection(app,owner);
