@@ -4,6 +4,22 @@
 
 Die Monatsliga baut auf der bestehenden Freundesfunktion und der Barcode-Prüfung auf. Vor der Veröffentlichung des Frontends die Migration `backend/pb_migrations/1797600000_monthly_league.js` auf der bestehenden PocketBase-Instanz ausführen. Anschließend `league-lib.js` und die aktualisierte `friends-lib.js` gemeinsam im vorhandenen Hook-Ordner bereitstellen. Der bestehende Endpunkt in `friends.pb.js` bleibt dort liegen. Beide neuen Collections werden mit gesperrten API-Regeln angelegt.
 
+Für die Migration die Datei `1797600000_monthly_league.js` in den bestehenden Ordner `/mnt/ssd/track-your-monster/pb_hooks/social-migration/` hochladen. Im Arcane-Terminal des PocketBase-Containers `/bin/sh` öffnen und die folgenden drei kurzen Befehle einzeln eingeben. Sie setzen die geprüften Containerpfade `/pb/pb_hooks`, `/pb/pb_data` und `/pb/pocketbase` voraus:
+
+```sh
+cd /pb
+```
+
+```sh
+cd pb_hooks/social-migration
+```
+
+```sh
+../../pocketbase migrate up --dir=../../pb_data --migrationsDir=.
+```
+
+Bei einer Fehlermeldung stoppen und die Meldung prüfen. Nach Erfolg im Dashboard `league_collections` und `league_seasons` prüfen, anschließend beide Hook-Dateien bereitstellen und den Container neu starten.
+
 Der erste Abgleich nach Aktivierung oder Gerätewechsel übernimmt den vorhandenen Sammlungsstand als Ausgangspunkt. Saison und Wertungswochen verwenden UTC. Das persönliche Saisonergebnis wird beim nächsten Abruf oder vor einer Änderung des Teilnehmerkreises festgeschrieben.
 
 Diese Anleitung ergänzt die **bestehende** Track-your-Monster-Installation um Seltenheitsstufen, Abzeichen und die Freundesliga. Du brauchst Zugriff auf das PocketBase-Dashboard, FileBrowser und Portainer.
@@ -44,13 +60,25 @@ Eine Migration ist eine Datei, die PocketBase beim Start ausführt und damit die
 6. Klicke beim Container auf **Console**, wähle `/bin/sh` und klicke **Connect**. Führe diesen Prüfungsbefehl aus:
 
    ```sh
-   ls -l /pb/pocketbase /pb/pb_hooks/social-migration/1797400000_social_features.js
+   cd /pb
+   ```
+
+   ```sh
+   ls pocketbase
+   ```
+
+   ```sh
+   cd pb_hooks/social-migration
+   ```
+
+   ```sh
+   ls 1797400000_social_features.js
    ```
 
 7. Wenn beide Dateien angezeigt werden und keine Fehlermeldung erscheint, führe diesen Befehl aus:
 
    ```sh
-   /pb/pocketbase migrate up --dir=/pb/pb_data --migrationsDir=/pb/pb_hooks/social-migration
+   ../../pocketbase migrate up --dir=../../pb_data --migrationsDir=.
    ```
 
    Falls der Datenpfad des laufenden Containers nicht `/pb/pb_data` ist, hier ebenfalls stoppen und den tatsächlichen Pfad mitteilen. Bei einer Fehlermeldung den Wortlaut aufbewahren und vor dem nächsten Schritt klären.
@@ -133,11 +161,15 @@ Das frühere Update muss bereits eingerichtet sein. Das folgende Update benötig
 3. In Arcane den bestehenden Track-your-Monster-Container öffnen, dessen Terminal mit `/bin/sh` starten. Bei den bereits geprüften Containerpfaden `/pb/pb_hooks` und `/pb/pb_data` diese zwei Befehle nacheinander eingeben:
 
    ```sh
-   cd /pb/pb_hooks/social-migration
+   cd /pb
    ```
 
    ```sh
-   /pb/pocketbase migrate up --dir=/pb/pb_data --migrationsDir=.
+   cd pb_hooks/social-migration
+   ```
+
+   ```sh
+   ../../pocketbase migrate up --dir=../../pb_data --migrationsDir=.
    ```
 
 4. Im PocketBase-Dashboard muss jetzt die Collection `barcode_reviews` erscheinen. Ihre API-Regeln gesperrt lassen.
